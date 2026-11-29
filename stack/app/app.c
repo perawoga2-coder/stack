@@ -3807,6 +3807,11 @@ void app_frame(void)
     }
 }
 
+/* FM Monitor (the mirror, fm1-base device/mirror.c): a slow link dropped a part of the screen, so all of it again at the
+ * next frame. (The mushroom view is left as it is: its scene is bigger than the mirror's ring and drawn again it would
+ * only fill the ring again; the page under it comes whole when the view closes) */
+void app_redraw(void) { ui.redraw = 1; }
+
 #ifdef PLAT_HOST
 int app_expect(const char *what, int *got)
 {

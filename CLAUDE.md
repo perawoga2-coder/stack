@@ -39,7 +39,8 @@ Firmware Hub (card: `fmhub.json`, image `stack/docs/card.png`). Identity `FM-1_3
 
 1. A bug: a failing test first.
 2. **All simulator tests pass**, from `stack/`:
-   `for t in basic limiter sounds receive keys fx env looper mute clock lfo edit arp ble edit2 glo save save_my city perform dump pages; do app/build/host/stack_host app/tests/$t.txt OUTDIR; done`
+   `for t in basic limiter sounds receive keys fx env looper mute clock lfo edit arp ble edit2 glo save save_my city perform dump pages mirror; do app/build/host/stack_host app/tests/$t.txt OUTDIR; done`
+   then `python3 tools/mirror_check.py OUTDIR` (FM Monitor, 4.19: the mirror's stream against the screen; no line `FAIL`)
    (no line `FAIL`). When VERSION changes: `python3 tools/make_dump_test.py > app/tests/dump.txt`.
 3. **WAV identity**: run the tests of the version before into another folder and compare the WAVs; only the ones
    the change means may differ (say why for each).

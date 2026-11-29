@@ -1,0 +1,59 @@
+# STACK in the host simulator: FM Monitor, the screen over USB to the Burger app (fm1.toml mirror = true; fm1-base
+# device/mirror.c). Four stretches, each its own stream file (mirror_N.syx) and the screen's pixels at its end
+# (mirror_N.bin). tools/mirror_check.py decodes each stream as the app's viewer does and compares it, pixel by pixel,
+# with its screen: a line FAIL for each that differs.
+#   app/build/host/stack_host app/tests/mirror.txt app/build/host && python3 tools/mirror_check.py app/build/host
+master 4096
+wait 2200
+# 1: the play page, as it is after the splash
+mirror out:mirror_1.syx
+wait 400
+fbdump mirror_1.bin
+# 2: the player's hands: a key, the step page, a knob, the FX page; the screen follows, only what changed goes out
+mirror out:mirror_2.syx
+wait 300
+tap SEQ
+wait 40
+turn ALGO 3
+wait 40
+turn PRESET 2
+wait 60
+key 7 down 100
+wait 100
+key 7 up
+wait 40
+tap FX
+wait 60
+turn K1 5
+wait 300
+fbdump mirror_2.bin
+# 3: a slow link (6 bytes a millisecond): frames are dropped and the screen is drawn again (app_redraw) until the app
+# has it all; then the link is quick again
+mirror out:mirror_3.syx
+mirror_rate 6
+wait 100
+tap SEQ
+wait 40
+turn ALGO 2
+wait 40
+turn K2 -7
+wait 100
+tap SEQ
+wait 100
+mirror_rate 48
+wait 3000
+fbdump mirror_3.bin
+# 4: the mushroom view (HOME held), then a touch closes it. Its scene is bigger than the mirror's ring, so on the app it is
+# not whole while it is open (see docs/PROTOCOL.md, FM MONITOR); the page that comes back when it closes is drawn whole
+# and must arrive whole, even over a slow link
+mirror out:mirror_4.syx
+mirror_rate 4
+press HOME
+wait 700
+release HOME
+wait 800
+tap SEQ
+wait 100
+mirror_rate 48
+wait 3000
+fbdump mirror_4.bin

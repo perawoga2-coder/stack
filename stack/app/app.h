@@ -25,6 +25,15 @@ int app_sysex(const uint8_t *p, uint32_t n);
 extern volatile uint8_t stack_mute;
 #define APP_GAIN(m) (stack_mute ? 0u : (m) * (m) >> 12)
 
+/* FM Monitor (fm1.toml mirror = true, fm1-base device/mirror.c): what a slow link dropped is drawn again: the whole screen at
+ * the next frame */
+#define APP_REDRAW
+void app_redraw(void);
+#ifdef PLAT_HOST
+#define MR_PUMP_MS 0u                    /* (the simulator's ring is drained between frames, never inside one: a frame that finds it full is
+                                          * dropped at once and drawn again, as base/tests/mirror_test.c does. The device keeps the default) */
+#endif
+
 /* the clock (clock.c): its ticks out leave from the 10 kHz tick, on time */
 #define APP_TICK_FAST
 void app_tick_fast(void);

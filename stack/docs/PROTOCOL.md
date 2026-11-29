@@ -310,3 +310,25 @@ full level fit): divide by 16384 for −1 to 1. A piece past the end has no data
 again. Check the CRC at the end.
 
 A loop of the longest kind (2 s at 22 kHz) is 88 208 bytes: 690 pieces.
+
+## FM MONITOR: the FM-1's screen (since 4.19-beta)
+
+The app shows the FM-1's own screen, full size, over the USB cable (Home's FM MONITOR button, Burger Studio 3.70). STACK
+has fm1-base's screen mirror built in (`fm1.toml mirror = true`; the whole format is in fm1-base's `device/mirror.c`, the
+app's decoder is `MirrorCodec.kt`). It is **not** in the 7D 46 4C framing of the messages above: it uses fm1-base's own,
+`F0 pack7(00 59 cmd len24 body ~sum8(body)) F7`, commands 0x50 to 0x57.
+
+- **Off until asked.** The app sends `0x50` with one byte (0 off, 1 on, 2 refresh: on, and the whole screen again) and the
+  FM-1 answers a hello (`0x50`: version, on, width - 1, height - 1). The app asks again at least every 6 s (it does every
+  2 s) or the FM-1 stops by itself; it also stops when the cable goes or another host asks.
+- Then the FM-1 sends only the parts of the screen that change (`0x51` rect: run-length coded RGB565; `0x52` fill) and
+  now and then the panel's state (`0x53`, not used by the app). `seq` counts rects and fills: a gap tells the app to ask
+  for a refresh.
+- **The music comes first.** The frames go in their own ring, sent after the notes and the clock; a frame that finds it full
+  is dropped and the screen is drawn again (`app_redraw`). Nothing is written to the flash and nothing on the FM-1 changes.
+- **Only the FM-1's USB cable carries it** (Bluetooth MIDI carries no SysEx).
+- **The mushroom view** (HOME held) is bigger than the ring: its picture does not come whole while it is open, and the page
+  under it comes whole when it closes. (Its scene is drawn once and then only its lights; drawing it again would only fill
+  the ring again.)
+- `tools/mirror_check.py` and `app/tests/mirror.txt` test it in the simulator: the stream is decoded as the app does and
+  compared, pixel by pixel, with the simulator's screen.
