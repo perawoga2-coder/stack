@@ -744,12 +744,12 @@ expect msg_NOTHING_TO_CLEAR 1
 release REC
 clock 5 20
 expect loop_state 0
-# GLO held 3 s with no loop: OCT- has nothing to undo, and the screen says so
+# GLO held with no loop: OCT- has nothing to undo (4.18: nothing is said)
 press GLO
-clock 160 20
+clock 5 20
 tap OCT-
 clock 5 20
-expect msg_NO_LAYER_TO_UNDO 1
+expect msg_NO_LAYER_TO_UNDO 0
 release GLO
 clock 2 20
 tap GLO

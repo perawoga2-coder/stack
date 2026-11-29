@@ -692,14 +692,14 @@ key w1 up
 wait 40
 release SEL
 wait 400
-# GLO held 3 s, OCT-: nothing to undo now, and the screen says why (4.07: not ONLY 1 LAYER); the loop plays on
+# GLO held, OCT-: nothing to undo now; the loop plays on (4.18: at once, and nothing is said)
 press GLO
-wait 3100
+wait 30
 tap OCT-
 wait 200
 expect loop_layers 3
 expect loop_has 1
-expect msg_NO_UNDO:_PERFORM_USED_IT 1
+expect msg_NO_UNDO:_PERFORM_USED_IT 0
 expect msg_ONLY_1_LAYER 0
 shot perform_no_undo.png
 release GLO
@@ -723,22 +723,23 @@ expect pf_buf 0
 key w1 up
 release SEL
 wait 200
-# that new layer's undo is the looper's again: it goes; one more says ONLY 1 LAYER, not PERFORM
+# that new layer's undo is the looper's again: it goes; one more does nothing (nothing is said either time)
 press GLO
-wait 3100
+wait 30
 tap OCT-
 wait 200
 expect loop_layers 3
-expect msg_LAYER_4_UNDONE 1
+expect msg_LAYER_4_UNDONE 0
 release GLO
 wait 30
 tap GLO
 wait 1600
 press GLO
-wait 3100
+wait 30
 tap OCT-
 wait 200
-expect msg_ONLY_1_LAYER_CAN_BE_UNDONE 1
+expect loop_layers 3
+expect msg_ONLY_1_LAYER_CAN_BE_UNDONE 0
 expect msg_PERFORM 0
 release GLO
 wait 30

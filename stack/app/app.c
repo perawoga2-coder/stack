@@ -7,8 +7,8 @@
  *   ALGORITHM  the track, 1..8 (it stops at the ends)
  *   PRESETS    the selected track's sound, from one list that stops at its ends; nothing else changes
  *   REC        the looper (looper.c): a layer is recorded from the moment it goes down; again: it ends (a first layer
- *              at the nearest whole number of bars). Held and let go after 3 s: the last layer undone; held 5 s: the
- *              loop cleared. (On GLO: disconnect.)
+ *              at the nearest whole number of bars). Held 5 s: the loop
+ *              cleared. GLO held + OCT-: the last layer undone at once. (On GLO: disconnect.)
  *   SELECT     the tempo, 1 BPM a detent, 40..240, on every page (the same value as EDIT page 2's K4)
  *   KNOB 1..4  the selected track's PITCH, FILTER (left low-pass, the middle off, right high-pass), DECAY, LEVEL
  *   OCT- OCT+  the keys' octave, on release
@@ -167,7 +167,6 @@ static void cat_text(uint32_t i, char *b)    /* "KEYS 3/15": the group and the p
 #define ENV_AUTO (-1)                    /* RELEASE as before the ENV page: a held sound lets go at DECAY's pace, a hit
                                           * plays through */
 #define ENV_V_START 75                   /* VELOCITY as before: a quarter of the loudness fixed, the rest the finger's */
-#define GLO_UNDO_MS 3000u                /* GLO held this long: OCT- takes the newest layer off (4.15; 4.17: each OCT- one) */
 #define REC_CLEAR_MS 5000u               /* REC held this long: the whole loop goes (4.17, the owner's design) */
 #define REC_SHOW_MS 500u                 /* REC held past this: the header shows the hold's bar */
 /* the header says what REC is doing: it is held past a short press, or a take waits or runs */
@@ -1877,11 +1876,9 @@ static struct {
     uint8_t rec_take;                    /* this press of REC began a take */
     uint8_t rec_fired;                   /* that hold cleared the loop already (4.17) */
     uint32_t rec_t;                      /* REC went down (0: not held) */
-    uint8_t glo_n;                       /* GLO held 3 s: 1, and one more for each OCT- since (4.15) */
     uint8_t oct_eat;                     /* that OCT- was GLO's, or held for KNOB 4's LEVEL: its let-go moves no octave */
     uint8_t fx_eat;                      /* FX held: a black key asked for a page; its let-go opens no page (4.16) */
     uint32_t fx_keys;                    /* the black keys FX took (their let-go is no note) */
-    uint32_t glo_t;                      /* GLO went down (0: not held) */
     uint32_t loop_seen;                  /* takes finished that the screen has said */
     uint32_t loop_drawn;                 /* the looper's state as the screen shows it */
     uint8_t redraw;
@@ -2034,24 +2031,14 @@ static void looper_press(void)
     }
 }
 
-static void looper_undo(void)                /* GLO held 3 s, OCT-: the take under way is dropped, or the newest layer goes */
+static void looper_undo(void)                /* GLO held, OCT-: the take under way is dropped, or the newest layer goes (4.18:
+                                              * at once, and nothing is said on the screen, whatever came of it) */
 {
-    char a[20];
-    if (LP_TAKE_LIVE) {                      /* (one whose cancel is asked for already, at half a second, is not: the
+    if (LP_TAKE_LIVE)                        /* (one whose cancel is asked for already, at half a second, is not: the
                                               * undo, as the hold's line says; looper.c lets that take go first) */
         lp.req = LQ_CANCEL;
-        app_say("TAKE", "CANCELLED");
-    } else if (lp.undo) {
-        layer_text(a, lp.layers);
+    else if (lp.undo)
         lp.req = LQ_UNDO;
-        app_say(a, "UNDONE");
-    } else if (lp.has && pf_undo_gone) {    /* PERFORM's buffer took the block the undo slept in (perform.c) */
-        app_say("NO UNDO:", "PERFORM USED IT");
-    } else if (lp.has) {
-        app_say("ONLY 1 LAYER", "CAN BE UNDONE");
-    } else {
-        app_say("NO LAYER TO UNDO", "");
-    }
 }
 
 static void looper_clear(void)               /* REC held 5 s (4.17): the whole loop goes; tracks 7 and 8 are their own again */
@@ -2573,25 +2560,12 @@ static void input(void)
         }
     }
 
-    /* 4.15: GLO held 3 s, then OCT- takes the newest layer off (or drops the take under way); 4.17: each OCT- is
-     * that (the whole loop is REC held 5 s). Playing on: the looper crosses over in 10 ms, fades out in 15 */
-    {
-        const uint32_t now = plat_ms();
-        if (pressed >> B_GLO & 1u) {
-            ui.glo_t = now | 1u;
-            ui.glo_n = 0;
-        }
-        if (released >> B_GLO & 1u)
-            ui.glo_t = 0;
-        if (ui.glo_t && ui.glo_n == 0 && (int32_t)(now - ui.glo_t) >= (int32_t)GLO_UNDO_MS) {
-            ui.glo_n = 1;                    /* (1: ready; each OCT- from here counts) */
-            app_say("OCT-:", "UNDO THE LAST LAYER");
-        }
-        if ((pressed >> B_OCTDN & 1u) && ui.glo_n) {
-            ui.oct_eat = 1;                  /* (its let-go moves no octave) */
-            ui.glo_n = 2;
-            looper_undo();
-        }
+    /* 4.15: GLO held, then OCT- takes the newest layer off (or drops the take under way); 4.17: each OCT- is that
+     * (the whole loop is REC held 5 s); 4.18: no 3 s to wait, and nothing said. Playing on: the looper crosses over
+     * in 10 ms, fades out in 15 */
+    if ((pressed >> B_OCTDN & 1u) && (btn >> B_GLO & 1u)) {
+        ui.oct_eat = 1;                      /* (its let-go moves no octave) */
+        looper_undo();
     }
     /* OCT- and OCT+ move the keys' octave, when the button is let go */
     if (released >> B_OCTDN & 1u) {
@@ -3192,7 +3166,7 @@ static void draw_knobs(void)                 /* the four knobs of the selected t
             cv_rect(p - 1, 32, 3, 7, t->filt >= -FILT_DEAD && t->filt <= FILT_DEAD ? C_GRAY : C_ORANGE);
         }
     }
-    if (!hint_line(lp.own ? "HOLD REC: CLEAR  GLO 3 S+OCT-: UNDO" : "ALGO: TRACK  PRESETS: SOUND")) {
+    if (!hint_line(lp.own ? "HOLD REC: CLEAR  GLO+OCT-: UNDO" : "ALGO: TRACK  PRESETS: SOUND")) {
         char c[20];                          /* where the track's sound is in the list: its category and place there;
                                               * the loop's track: LOOP and its length (its own sound sleeps) */
         if (on_t8l()) {

@@ -69,7 +69,7 @@ the manual) is the new release, and set the STACK card's version on the owner's 
 
 - TRACKS page K1-K4: PITCH, FILTER, DECAY, LEVEL. SEQ page: K4 picks the page of steps (1-4; a new page is a copy
   of the one before; the pattern is as long as the furthest page); OCT- held + K4 there is LEVEL.
-- REC: records at once; held 5 s clears the whole loop. GLO held 3 s, then OCT-: the last layer goes.
+- REC: records at once; held 5 s clears the whole loop. GLO held, then OCT- (4.18: at once, nothing said): the last layer goes.
 - GLO page: K1 BLUETOOTH, K2 PLAY MODE (CHAIN / PAGE), K3 LENGTH, K4 PERFORM LATCH; REC there is DISCONNECT.
 - FX opens on release; FX held + black keys 1-4: the page from the next bar (CHAIN). SEL held: PERFORM.
 - HOME held: the mushroom view. SAVE: keeps the song (4 pages since 4.16); held 2 s: clears it.

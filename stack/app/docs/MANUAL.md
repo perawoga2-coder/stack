@@ -262,7 +262,7 @@ Nothing waits for a bar, and you do not have to press PLAY first.
 |---|---|
 | REC | Records a layer, from the press. While it records: ends it. |
 | REC held 5 seconds | Clears the whole loop (since 4.17), and the layer the press began with it. |
-| GLO held 3 seconds, then OCT− | Removes the last layer (or cancels the layer that is recording). Only one layer can be removed. |
+| GLO held, then OCT− | Removes the last layer at once (or cancels the layer that is recording). Only one layer can be removed. Nothing is said on the screen. |
 
 While a layer records on the TRACKS page, the track list gives way to a big recording panel: `REC` and the layer
 number, the seconds left, and a graph of what you record as it comes in, with a line at each bar. When you press
@@ -273,9 +273,9 @@ To clear the whole loop: hold REC. After half a second the top of the screen say
 bar fills; at 5 seconds the loop is gone and the screen says `LOOP CLEARED`. The music plays on. On the GLO page REC
 is Bluetooth's DISCONNECT instead.
 
-To remove the last layer: hold GLO. After 3 seconds the screen says `OCT-: UNDO THE LAST LAYER`. Press OCT− and the
-last layer goes at once. The music plays on. That OCT− does not change the octave. If you let go of GLO before 3
-seconds, OCT− changes the octave as usual. Holding GLO also opens the GLO page; press GLO again to go back.
+To remove the last layer: hold GLO and press OCT−. The last layer goes at once, with no waiting and no message on
+the screen. The music plays on. That OCT− does not change the octave; OCT− without GLO held does, as usual. Holding
+GLO also opens the GLO page; press GLO again to go back.
 
 - **No seam.** What still sounds when a layer ends (the tails of your notes) is laid on the loop where it comes
   round, so the sound runs on through the loop's start without a dip or a click.
@@ -352,9 +352,9 @@ effect on everything you hear, on all tracks at once. Hold the key: the effect i
 **PERFORM and the looper.** Keys 1 to 5 borrow memory from the looper.
 
 - While the looper records a layer, keys 1 to 6 and key 15 wait. They are dim on the screen.
-- If you use keys 1 to 5, the looper can no longer remove its last layer (GLO held 3 seconds, then OCT−). The
-  screen tells you once: `PERFORM USED THE UNDO LAYER`. The loop itself is safe. Try an undo after that and the
-  screen says `NO UNDO: PERFORM USED IT`. The next layer can be removed again.
+- If you use keys 1 to 5, the looper can no longer remove its last layer (GLO held, then OCT−). The screen tells
+  you once: `PERFORM USED THE UNDO LAYER`. The loop itself is safe. An undo after that does nothing. The next layer
+  can be removed again.
 
 **LATCH.** On the GLO page, K4 sets PERFORM LATCH to ON or OFF. It starts OFF.
 
