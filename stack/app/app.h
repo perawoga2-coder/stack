@@ -29,6 +29,8 @@ extern volatile uint8_t stack_mute;
  * the next frame */
 #define APP_REDRAW
 void app_redraw(void);
+#define MR_SEGW 240u                     /* the mirror keeps a hash of each row's segments in the pool (4 B each, 240 rows): 240 wide is one a row, 960 B (30 wide: 7.5 KB, which
+                                          * the pool of STACK cannot spare). A row drawn again goes whole when any of it changed */
 #ifdef PLAT_HOST
 #define MR_PUMP_MS 0u                    /* (the simulator's ring is drained between frames, never inside one: a frame that finds it full is
                                           * dropped at once and drawn again, as base/tests/mirror_test.c does. The device keeps the default) */
