@@ -287,10 +287,11 @@ static uint8_t seq_made = 1;                 /* the pages that have been made (o
  * to the device on it: the clock (clock.c), the keys' notes and the pattern's, a track a MIDI channel (track 1 = channel 1).
  * As a device nothing of the notes goes out over USB (the Burger Studio app plays its own pads on any note that comes in) */
 static volatile uint8_t usb_host_on;
+static volatile uint8_t usb_notes_on;        /* 4.21: GLO page 2's KNOB 2: a SLAVE sends the notes over USB as well (off: none) */
 static uint8_t usb_last[NTRK];               /* the pattern's note a track sent last, plus 1 (0: none), to be let go */
 static void usb_note(uint32_t on, uint32_t t, uint32_t note, uint32_t vel)
 {
-    if (usb_host_on)
+    if (usb_host_on || usb_notes_on)
         plat_midi_send((on ? 0x09u : 0x08u) | (uint32_t)((on ? 0x90u : 0x80u) | (t & 7u)) << 8 | (note & 127u) << 16 | (vel & 127u) << 24,
                        TO_USB);
 }
@@ -781,7 +782,7 @@ static void seq_fire(uint32_t step, uint32_t delay)
         }
         if (step_on[t][i]) {
             voice_start(t, step_note[t][i], 100, delay, 1, 0);
-            if (usb_host_on) {
+            if (usb_host_on || usb_notes_on) {
                 usb_note(1, t, step_note[t][i], 100);
                 usb_last[t] = (uint8_t)(step_note[t][i] + 1u);
             }
@@ -1876,6 +1877,7 @@ void app_init(void)
     mc.slot = -1;
     rx.on = 0;
     usb_host_on = 0;                         /* (a start is a device, a SLAVE: the platform's port is) */
+    usb_notes_on = 0;
     memset(usb_last, 0, sizeof usb_last);
     my_again = 0;
     my_load_all();                           /* the samples the app sent before (they stay in the flash) */
@@ -2215,6 +2217,15 @@ static void knob_turn(uint32_t k, int32_t e)
                 usb_host_on = (uint8_t)to;
                 plat_usb_host((int)to);
                 app_say("USB:", to ? "MOTHER (HOST)" : "SLAVE (DEVICE)");
+            }
+        }
+        if (k == 1u) {                       /* KNOB 2: a SLAVE's notes over USB (a MOTHER always sends them) */
+            const uint32_t to = e > 0;
+            ui.hot = 1;
+            ui.hot_t = plat_ms();
+            if (to != usb_notes_on) {
+                usb_notes_on = (uint8_t)to;
+                app_say("USB NOTES:", to ? "ON" : "OFF");
             }
         }
         ui.redraw = 1;
@@ -2842,7 +2853,9 @@ static void page_words(uint32_t pg, char w[4][28], int32_t *pos)
     } else if (pg == 5u) {                   /* GLO page 2 (4.20): KNOB 1 the USB port, SLAVE (device) or MOTHER (host) */
         text_cat(w[0], usb_host_on ? "MOTHER" : "SLAVE");
         p4[0] = usb_host_on ? 226 : 0;
-        p4[1] = p4[2] = p4[3] = 0;
+        text_cat(w[1], usb_host_on ? "ALWAYS" : usb_notes_on ? "ON" : "OFF");
+        p4[1] = usb_host_on || usb_notes_on ? 226 : 0;
+        p4[2] = p4[3] = 0;
     } else if (pg == 4u) {                   /* the EQ: "+3 DB", "1300 HZ" */
         for (q = 0; q < 4u; q++) {
             const int32_t v = t->eq[q];
@@ -3128,7 +3141,7 @@ static void draw_knobs(void)                 /* the four knobs of the selected t
     if (ui.page >= PAGE_EDIT) {              /* the EDIT, ARP, GLO and EQ pages: their four knobs and their values */
         static const char *const N4[6][4] = {{"START", "REVERSE", "LOOP", "LENGTH"}, {"RATE", "MODE", "OCTAVE", "GATE"},
                                              {"SWING", "FIT", "TIME SIG", "TEMPO"}, {"BLUETOOTH", "PLAY MODE", "LENGTH", "LATCH"},
-                                             {"LOW", "MID", "MID FREQ", "HIGH"}, {"USB", "", "", ""}};
+                                             {"LOW", "MID", "MID FREQ", "HIGH"}, {"USB", "USB NOTES", "", ""}};
         static const char *const BACK[6] = {"EDIT: PAGE 2", "ARP: BACK TO THE TRACKS", "EDIT: BACK TO THE TRACKS",
                                             "GLO: PAGE 2   REC: DISCONNECT", "FX: BACK TO THE TRACKS", "GLO: BACK TO THE TRACKS"};
         const uint32_t pg = PG4(ui.page);
@@ -3910,6 +3923,8 @@ int app_expect(const char *what, int *got)
         *got = seq_play_req;
     else if (!strcmp(what, "usb_host"))      /* GLO 2's USB: 1 MOTHER (host), 0 SLAVE (device) */
         *got = usb_host_on;
+    else if (!strcmp(what, "usb_notes"))     /* GLO 2's USB NOTES: 1 a SLAVE sends notes too */
+        *got = usb_notes_on;
     else if (!strcmp(what, "notes_out"))     /* messages sent over USB, the clock, Start and Stop left out */
         *got = (int)plat_midi_count(PORT_USB, 1);
     else if (!strcmp(what, "bt"))            /* a Bluetooth link listens */

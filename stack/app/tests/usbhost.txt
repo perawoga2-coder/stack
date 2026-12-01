@@ -73,3 +73,37 @@ turn K1 -1
 wait 200
 expect usb_host 0
 expect usbh 0
+# 4.21: (notes_out counts from the start: the MOTHER's four are in it) KNOB 2 on GLO 2, USB NOTES: a SLAVE sends the keys' and the pattern's notes over USB too (off at the start)
+expect usb_notes 0
+expect notes_out 4
+turn K2 1
+wait 100
+expect usb_notes 1
+tap GLO
+wait 40
+expect page 0
+key w4 down 100
+wait 50
+key w4 up
+wait 50
+expect notes_out 6
+tap PLAY
+wait 600
+tap PLAY
+wait 200
+expect notes_out 8
+# off again: nothing more goes out
+tap GLO
+wait 40
+tap GLO
+wait 40
+turn K2 -1
+wait 100
+expect usb_notes 0
+tap GLO
+wait 40
+key w4 down 100
+wait 50
+key w4 up
+wait 50
+expect notes_out 8

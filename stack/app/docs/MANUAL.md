@@ -386,6 +386,7 @@ of the screen shows that something is connected. Samples and audio need the USB 
 | Control | What it does |
 |---|---|
 | K1 USB | SLAVE (the start): the USB port is a device, as always: a tablet or computer (Burger Studio) leads it. MOTHER: the port is a MIDI host and the FM-1 leads the MIDI device on it, for example a second FM-1 set to SLAVE. |
+| K2 USB NOTES | OFF (the start): a SLAVE sends no notes over USB. ON: a SLAVE sends the notes of its keys and of its pattern over USB as well, for example to Burger Studio's ROUTE A → B, which passes them on to another device. A MOTHER always sends them. |
 
 As a MOTHER the FM-1 sends its clock, Start and Stop, the notes of its keys and the notes of its pattern to the device
 (track 1 is MIDI channel 1, track 2 channel 2, and so on). It does not follow a clock that device sends. Notes that
@@ -395,7 +396,7 @@ come back from the device play the selected track.
   `NOT A MIDI DEVICE`.
 - While it is a MOTHER there is no computer on the port: samples, USB audio, backup and the FM Monitor in Burger Studio
   wait until you turn K1 back to SLAVE.
-- The FM-1 always starts as a SLAVE. As a SLAVE it sends no notes over USB, only the clock, as before.
+- The FM-1 always starts as a SLAVE. As a SLAVE it sends no notes over USB unless K2 USB NOTES is ON, only the clock, as before.
 
 ## Clock
 
