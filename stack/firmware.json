@@ -14,7 +14,7 @@
   "hardware": {
     "models": ["FM-1"],
     "flash": ["856014", "B36014"],
-    "features": ["bluetooth-midi", "usb-audio-in", "velocity", "pressure", "screen-reader", "screen-mirror"]
+    "features": ["bluetooth-midi", "usb-audio-in", "usb-midi-host", "velocity", "pressure", "screen-reader", "screen-mirror"]
   },
   "credits": "Built on fm1-base and felucca-bsp (MPL-2.0), from Felucca by Leo Kuroshita (Hugelton Instruments). Sounds: Maker Hip's own Rock kit and FM bank; the Hugelton Sample Pack by Leo Kuroshita (CC0); Versilian Studios VCSL (CC0); audio rendered from Felucca's presets, with thanks to Leo Kuroshita."
 }

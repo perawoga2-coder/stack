@@ -6,6 +6,8 @@ wait 2200
 tap GLO
 wait 40
 expect page 8
+tap GLO   # (4.20: GLO has a page 2: one more press leaves it)
+wait 30
 tap GLO
 wait 40
 expect page 0
@@ -25,6 +27,8 @@ wait 100
 expect bt 1
 shot glo_connected.png
 # the keys' notes go out over Bluetooth (a note on and its off); over USB none, as before
+tap GLO   # (4.20: GLO has a page 2: one more press leaves it)
+wait 30
 tap GLO
 wait 40
 key w4 down 100
@@ -61,6 +65,8 @@ shot glo_off.png
 wait 200
 expect bt 0
 # with it off the keys still play, and nothing goes out
+tap GLO   # (4.20: GLO has a page 2: one more press leaves it)
+wait 30
 tap GLO
 wait 40
 key w4 down 100

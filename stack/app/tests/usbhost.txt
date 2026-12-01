@@ -1,0 +1,75 @@
+# STACK in the host simulator (4.20): GLO page 2, the USB port as a MIDI host (mother) or a device (slave).
+#   app/build/host/stack_host app/tests/usbhost.txt app/build/host
+master 4096
+wait 2200
+# GLO, then GLO again: page 2 (10); a third tap: back to the tracks
+tap GLO
+wait 40
+expect page 8
+tap GLO
+wait 40
+expect page 10
+# a start is a device: USBH_OFF (0), and the keys send no notes over USB
+expect usbh 0
+tap GLO
+wait 40
+expect page 0
+key w4 down 100
+wait 50
+key w4 up
+wait 50
+expect notes_out 0
+# KNOB 1 on GLO 2: HOST. The port looks for a device (1); a device is plugged in and connects (2)
+tap GLO
+wait 40
+tap GLO
+wait 40
+turn K1 1
+wait 100
+expect usb_host 1
+expect usbh 1
+usbh plug SLAVE_FM1 out
+wait 400
+expect usbh 2
+# the keys' notes go to it, a note on and its off
+tap GLO
+wait 40
+expect page 0
+out
+key w4 down 100
+wait 50
+key w4 up
+wait 50
+expect usbh_out 2
+# step 1 of track 1 on (note 60); the pattern plays: the clock goes to it, and the note on channel 1 (90 3C 64)
+tap SEQ
+wait 40
+key w0 down 100
+wait 20
+key w0 up
+wait 40
+expect step1 60
+tap SEQ
+wait 40
+out
+tap PLAY
+wait 600
+expect playing 1
+expect usbh_clocks >10
+usbh clock 24 21
+wait 600
+expect clk_follow 0
+expect_out USBH 90 3C 64
+tap PLAY
+wait 200
+# stopped: the note is let go (80 3C 00)
+expect_out USBH 80 3C 00
+# KNOB 1 back: a device again (0), nothing is sent over USB to a computer that did not ask
+tap GLO
+wait 40
+tap GLO
+wait 40
+turn K1 -1
+wait 200
+expect usb_host 0
+expect usbh 0

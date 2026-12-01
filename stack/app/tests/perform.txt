@@ -534,6 +534,8 @@ turn K4 1
 wait 40
 expect pf_latch 1
 shot perform_latch_glo.png
+tap GLO   # (4.20: GLO has a page 2: one more press leaves it)
+wait 30
 tap GLO
 wait 40
 press SEL
@@ -622,6 +624,8 @@ turn K4 -1
 wait 40
 expect pf_latch 0
 expect pf_lit 0
+tap GLO   # (4.20: GLO has a page 2: one more press leaves it)
+wait 30
 tap GLO
 wait 40
 press SAVE
@@ -704,6 +708,8 @@ expect msg_ONLY_1_LAYER 0
 shot perform_no_undo.png
 release GLO
 wait 30
+tap GLO   # (4.20: GLO has a page 2: one more press leaves it)
+wait 30
 tap GLO
 wait 30
 # a REPEAT held when a take is armed gives the block back at once: the take is whole
@@ -732,6 +738,8 @@ expect loop_layers 3
 expect msg_LAYER_4_UNDONE 0
 release GLO
 wait 30
+tap GLO   # (4.20: GLO has a page 2: one more press leaves it)
+wait 30
 tap GLO
 wait 1600
 press GLO
@@ -742,6 +750,8 @@ expect loop_layers 3
 expect msg_ONLY_1_LAYER_CAN_BE_UNDONE 0
 expect msg_PERFORM 0
 release GLO
+wait 30
+tap GLO   # (4.20: GLO has a page 2: one more press leaves it)
 wait 30
 tap GLO
 wait 30

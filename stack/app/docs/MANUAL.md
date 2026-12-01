@@ -275,7 +275,7 @@ is Bluetooth's DISCONNECT instead.
 
 To remove the last layer: hold GLO and press OCT−. The last layer goes at once, with no waiting and no message on
 the screen. The music plays on. That OCT− does not change the octave; OCT− without GLO held does, as usual. Holding
-GLO also opens the GLO page; press GLO again to go back.
+GLO also opens the GLO page; press GLO twice more to go back (GLO page 2 is in between).
 
 - **No seam.** What still sounds when a layer ends (the tails of your notes) is laid on the loop where it comes
   round, so the sound runs on through the loop's start without a dip or a click.
@@ -368,7 +368,7 @@ effect on everything you hear, on all tracks at once. Hold the key: the effect i
 
 ![The GLO page](img/glo.png)
 
-Press GLO to open the page. Press GLO again to go back.
+Press GLO to open the page. Press GLO again for GLO page 2 (USB, below), and once more to go back.
 
 | Control | What it does |
 |---|---|
@@ -380,6 +380,22 @@ Press GLO to open the page. Press GLO again to go back.
 
 Over Bluetooth the FM-1 sends its key notes and its clock, and it plays notes it receives. A small `BT` in the top
 of the screen shows that something is connected. Samples and audio need the USB cable.
+
+### GLO page 2: USB, SLAVE or MOTHER
+
+| Control | What it does |
+|---|---|
+| K1 USB | SLAVE (the start): the USB port is a device, as always: a tablet or computer (Burger Studio) leads it. MOTHER: the port is a MIDI host and the FM-1 leads the MIDI device on it, for example a second FM-1 set to SLAVE. |
+
+As a MOTHER the FM-1 sends its clock, Start and Stop, the notes of its keys and the notes of its pattern to the device
+(track 1 is MIDI channel 1, track 2 channel 2, and so on). It does not follow a clock that device sends. Notes that
+come back from the device play the selected track.
+
+- The FM-1 gives the port no power: use a powered hub or adapter. The screen says `NEEDS POWER`, `DEVICE CONNECTED` or
+  `NOT A MIDI DEVICE`.
+- While it is a MOTHER there is no computer on the port: samples, USB audio, backup and the FM Monitor in Burger Studio
+  wait until you turn K1 back to SLAVE.
+- The FM-1 always starts as a SLAVE. As a SLAVE it sends no notes over USB, only the clock, as before.
 
 ## Clock
 

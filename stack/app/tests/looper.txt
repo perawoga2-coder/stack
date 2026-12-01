@@ -117,6 +117,8 @@ tap OCT-
 wait 30
 release GLO
 wait 30
+tap GLO   # (4.20: GLO has a page 2: one more press leaves it)
+wait 30
 tap GLO
 wait 30
 wait 200
@@ -154,6 +156,8 @@ wait 30
 tap OCT-
 wait 30
 release GLO
+wait 30
+tap GLO   # (4.20: GLO has a page 2: one more press leaves it)
 wait 30
 tap GLO
 wait 30
@@ -351,6 +355,8 @@ expect playing 1
 release GLO
 wait 30
 expect octave 0
+tap GLO   # (4.20: GLO has a page 2: one more press leaves it)
+wait 30
 tap GLO
 wait 30
 expect page 0
@@ -363,6 +369,8 @@ expect msg_ONLY_1_LAYER_CAN_BE_UNDONE 0
 expect loop_layers 3
 release GLO
 wait 30
+tap GLO   # (4.20: GLO has a page 2: one more press leaves it)
+wait 30
 tap GLO
 wait 30
 expect octave 0
@@ -374,6 +382,8 @@ wait 30
 tap OCT-
 wait 60
 release GLO
+wait 30
+tap GLO   # (4.20: GLO has a page 2: one more press leaves it)
 wait 30
 tap GLO
 wait 30
@@ -431,6 +441,8 @@ tap OCT-
 wait 100
 expect msg_TAKE_CANCELLED 0
 release GLO
+wait 30
+tap GLO   # (4.20: GLO has a page 2: one more press leaves it)
 wait 30
 tap GLO
 wait 100

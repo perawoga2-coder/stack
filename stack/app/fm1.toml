@@ -10,6 +10,7 @@ words = "words.tsv"
 ble = true                     # Bluetooth MIDI: notes in, the clock in and out (clock.c); samples and audio stay on the cable
 ble_stack = "own"              # fm1-base's own Bluetooth stack (bt/): nothing of JieLi's linked
 ble_midi_time = true           # Bluetooth MIDI in by the sender's time: the clock in is followed by it
+usb_host = true               # 4.20: GLO page 2, the USB port a MIDI host (MOTHER) to a device (SLAVE) on it; the start is always a device
 mirror = true                  # FM Monitor: the screen over USB to the Burger app (device/mirror.c: off until the app asks; frames after the notes and the clock)
 pool_spare = 6144               # the pool's margin the build insists on (the base's is 8192 B): FM Monitor's row hashes (960 B) and its state took 924 B of it, knowingly (4.19)
 usb_audio_out = false          # the FM-1 is no USB speaker: a tablet keeps its own sound. USB audio in (the FM-1 recorded) stays

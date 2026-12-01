@@ -126,6 +126,8 @@ expect step53 62
 turn K3 -1
 wait 40
 expect seq_pages 3
+tap GLO   # (4.20: GLO has a page 2: one more press leaves it)
+wait 30
 tap GLO
 wait 40
 expect page 0
@@ -219,6 +221,8 @@ turn K2 1
 wait 40
 expect seq_mode 1
 expect msg_PLAY_MODE:_PAGE 1
+tap GLO   # (4.20: GLO has a page 2: one more press leaves it)
+wait 30
 tap GLO
 wait 40
 tap PLAY

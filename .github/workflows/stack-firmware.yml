@@ -43,7 +43,7 @@ jobs:
         run: |
           cd stack
           base/.venv/bin/python base/tools/build.py app --host
-          for t in basic limiter sounds receive keys fx env looper mute clock lfo edit arp ble edit2 glo save save_my city perform dump pages mirror; do app/build/host/stack_host app/tests/$t.txt app/build/host; done
+          for t in basic limiter sounds receive keys fx env looper mute clock lfo edit arp ble edit2 glo save save_my city perform dump pages mirror usbhost; do app/build/host/stack_host app/tests/$t.txt app/build/host; done
           python3 tools/mirror_check.py app/build/host      # FM Monitor: the stream decoded as the app does, against the simulator's screen
 
       - name: Build

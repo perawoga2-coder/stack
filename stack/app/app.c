@@ -282,6 +282,18 @@ static volatile uint8_t step_on[NTRK][NSTEPS];     /* page p's step s: [p * NSTE
 static volatile uint8_t step_note[NTRK][NSTEPS];   /* MIDI note; a drum plays its own pitch */
 static volatile uint8_t seq_pages = 1;       /* the pattern's pages (GLO's LENGTH), the same for all tracks */
 static uint8_t seq_made = 1;                 /* the pages that have been made (one LENGTH cut is kept, not cleared) */
+
+/* 4.20: the USB port as a MIDI host (MOTHER) or a device (SLAVE, the start): GLO page 2's KNOB 1. As a host the port plays
+ * to the device on it: the clock (clock.c), the keys' notes and the pattern's, a track a MIDI channel (track 1 = channel 1).
+ * As a device nothing of the notes goes out over USB (the Burger Studio app plays its own pads on any note that comes in) */
+static volatile uint8_t usb_host_on;
+static uint8_t usb_last[NTRK];               /* the pattern's note a track sent last, plus 1 (0: none), to be let go */
+static void usb_note(uint32_t on, uint32_t t, uint32_t note, uint32_t vel)
+{
+    if (usb_host_on)
+        plat_midi_send((on ? 0x09u : 0x08u) | (uint32_t)((on ? 0x90u : 0x80u) | (t & 7u)) << 8 | (note & 127u) << 16 | (vel & 127u) << 24,
+                       TO_USB);
+}
 static volatile uint8_t seq_mode;            /* GLO's PLAY MODE: SEQ_CHAIN, SEQ_PAGE */
 enum { SEQ_CHAIN, SEQ_PAGE };
 static volatile uint8_t seq_view;            /* the page KNOB 4 shows (PAGE: the one that plays) */
@@ -733,7 +745,7 @@ static void midi_in(void)                    /* audio interrupt: MIDI in plays t
     while (ck_midi_in(&pkt, &stamp, &port)) {
         uint32_t st = (pkt >> 8) & 0xFFu, d1 = (pkt >> 16) & 0x7Fu, d2 = pkt >> 24;
         if (st >= 0xF0u) {                   /* the clock, Start, Continue, Stop, Song Position: from USB or Bluetooth */
-            if (port == PORT_USB || port == PORT_BLE)
+            if ((port == PORT_USB && !usb_host_on) || port == PORT_BLE)   /* (a MOTHER leads: its device's clock is not followed) */
                 ck_midi(st, d1, d2 & 0x7Fu, stamp, port);
         } else if ((st & 0xF0u) == 0x90u && d2)
             voice_start(ui_sel_isr, d1, d2, 0, 0, 0);
@@ -763,8 +775,17 @@ static void seq_fire(uint32_t step, uint32_t delay)
     i = (uint32_t)seq_pg * NSTEP + step;
     for (t = 0; t < NTRK; t++) {
         voice_release(t, 0, 1);              /* the step before lets go */
-        if (step_on[t][i])
+        if (usb_last[t]) {                   /* (and, as a USB host, the device's note) */
+            usb_note(0, t, (uint32_t)usb_last[t] - 1u, 0);
+            usb_last[t] = 0;
+        }
+        if (step_on[t][i]) {
             voice_start(t, step_note[t][i], 100, delay, 1, 0);
+            if (usb_host_on) {
+                usb_note(1, t, step_note[t][i], 100);
+                usb_last[t] = (uint8_t)(step_note[t][i] + 1u);
+            }
+        }
     }
     seq_step_now = (uint8_t)step;
 }
@@ -782,8 +803,13 @@ static void seq_stop_now(void)
 {
     uint32_t t;
     seq_running = 0;
-    for (t = 0; t < NTRK; t++)
+    for (t = 0; t < NTRK; t++) {
         voice_release(t, 0, 1);
+        if (usb_last[t]) {
+            usb_note(0, t, (uint32_t)usb_last[t] - 1u, 0);
+            usb_last[t] = 0;
+        }
+    }
 }
 
 /* following a clock in: the place the clock gives for when this block is heard, and the sequencer steered to it */
@@ -1849,6 +1875,8 @@ void app_init(void)
     ms.slot = -1;
     mc.slot = -1;
     rx.on = 0;
+    usb_host_on = 0;                         /* (a start is a device, a SLAVE: the platform's port is) */
+    memset(usb_last, 0, sizeof usb_last);
     my_again = 0;
     my_load_all();                           /* the samples the app sent before (they stay in the flash) */
     defaults();
@@ -1856,8 +1884,8 @@ void app_init(void)
 }
 
 /* --------------------------------------------------------------------- UI --- */
-enum { PAGE_PLAY, PAGE_STEP, PAGE_FX, PAGE_ENV, PAGE_LFO, PAGE_EDIT, PAGE_ARP, PAGE_EDIT2, PAGE_GLO, PAGE_EQ };
-#define PG4(p) ((p) == PAGE_EDIT ? 0u : (p) == PAGE_ARP ? 1u : (p) == PAGE_EDIT2 ? 2u : (p) == PAGE_EQ ? 4u : 3u)   /* page_words' pages */
+enum { PAGE_PLAY, PAGE_STEP, PAGE_FX, PAGE_ENV, PAGE_LFO, PAGE_EDIT, PAGE_ARP, PAGE_EDIT2, PAGE_GLO, PAGE_EQ, PAGE_GLO2 };
+#define PG4(p) ((p) == PAGE_EDIT ? 0u : (p) == PAGE_ARP ? 1u : (p) == PAGE_EDIT2 ? 2u : (p) == PAGE_EQ ? 4u : (p) == PAGE_GLO2 ? 5u : 3u)   /* page_words' pages */
 static struct {
     char msg[2][28];                     /* a short message over the header */
     uint32_t msg_until;
@@ -2178,6 +2206,20 @@ static void knob_turn(uint32_t k, int32_t e)
         ui.redraw = 1;
         return;
     }
+    if (ui.page == PAGE_GLO2) {              /* GLO page 2 (4.20): KNOB 1 the USB port, a SLAVE (device) or a MOTHER (host) */
+        if (k == 0u) {
+            uint32_t to = e > 0;
+            ui.hot = 0;
+            ui.hot_t = plat_ms();
+            if (to != usb_host_on) {
+                usb_host_on = (uint8_t)to;
+                plat_usb_host((int)to);
+                app_say("USB:", to ? "MOTHER (HOST)" : "SLAVE (DEVICE)");
+            }
+        }
+        ui.redraw = 1;
+        return;
+    }
     if (ui.page == PAGE_GLO) {               /* GLO: KNOB 1 Bluetooth on or off; KNOB 4 PERFORM's LATCH */
         if (k == 3u) {
             uint32_t to = e > 0;
@@ -2442,6 +2484,7 @@ static void input(void)
         for (k = 0; k < NKEYS; k++)          /* the notes the keys held: let go */
             if ((ui.keys >> k & 1u) && !(ui.pkeys >> k & 1u) && ui.page != PAGE_STEP && !on_t8l()) {
                 ev_put(QE_OFF, ui.trk_of[k], ui.note_of[k], 0);
+                usb_note(0, ui.trk_of[k], ui.note_of[k], 0);
                 if (ck_ble)
                     plat_midi_send(0x08u | 0x80u << 8 | (uint32_t)ui.note_of[k] << 16, TO_BLE);
             }
@@ -2548,13 +2591,15 @@ static void input(void)
             ui.note_of[k] = (uint8_t)note;
             ui.trk_of[k] = ui.sel;
             ev_put(QE_ON, ui.sel, (uint32_t)note, v ? v : 100u);
-            if (ck_ble)                      /* over Bluetooth the keys' notes go out (0.6.1); over USB none, as below */
+            usb_note(1, ui.sel, (uint32_t)note, v ? v : 100u);   /* (a MOTHER's device only) */
+            if (ck_ble)                     /* over Bluetooth the keys' notes go out (0.6.1); over USB none, as below */
                 plat_midi_send(0x09u | 0x90u << 8 | (uint32_t)note << 16 | (v ? v : 100u) << 24, TO_BLE);
             /* (the keys send no MIDI notes: up to 0.2.2-test they did, and the Burger Studio app plays its own drum
              * pads on any note that comes in, pad = note % 32, which came back through the FM-1's USB audio and
              * sounded like drums on some of the keys. Notes out return with a setting of their own) */
         } else if (up) {
             ev_put(QE_OFF, ui.trk_of[k], ui.note_of[k], 0);
+            usb_note(0, ui.trk_of[k], ui.note_of[k], 0);
             if (ck_ble)
                 plat_midi_send(0x08u | 0x80u << 8 | (uint32_t)ui.note_of[k] << 16, TO_BLE);
         }
@@ -2634,7 +2679,9 @@ static void input(void)
                           k == B_EDIT ? PAGE_EDIT : k == B_ARP ? PAGE_ARP : PAGE_GLO;
             if (k == B_EDIT && ui.page == PAGE_EDIT)
                 ui.page = PAGE_EDIT2;
-            else if ((k == B_EDIT && ui.page == PAGE_EDIT2) || (k == B_FX && ui.page == PAGE_EQ))
+            else if (k == B_GLO && ui.page == PAGE_GLO)
+                ui.page = PAGE_GLO2;
+            else if ((k == B_EDIT && ui.page == PAGE_EDIT2) || (k == B_FX && ui.page == PAGE_EQ) || (k == B_GLO && ui.page == PAGE_GLO2))
                 ui.page = PAGE_PLAY;
             else if (k == B_FX && ui.page == PAGE_FX)
                 ui.page = PAGE_EQ;
@@ -2646,7 +2693,7 @@ static void input(void)
                     ev_put(QE_OFF, ui.trk_of[e], ui.note_of[e], 0);
             app_say(ui.page == PAGE_STEP ? "STEP PAGE" : ui.page == PAGE_FX ? "FX PAGE" : ui.page == PAGE_ENV ? "ENV PAGE" :
                     ui.page == PAGE_LFO ? "LFO PAGE" : ui.page == PAGE_EDIT ? "EDIT PAGE 1" : ui.page == PAGE_ARP ? "ARP PAGE" :
-                    ui.page == PAGE_EDIT2 ? "EDIT PAGE 2" : ui.page == PAGE_GLO ? "GLO PAGE" : ui.page == PAGE_EQ ? "FX PAGE 2: EQ" : "TRACKS PAGE", "");
+                    ui.page == PAGE_EDIT2 ? "EDIT PAGE 2" : ui.page == PAGE_GLO ? "GLO PAGE" : ui.page == PAGE_GLO2 ? "GLO PAGE 2" : ui.page == PAGE_EQ ? "FX PAGE 2: EQ" : "TRACKS PAGE", "");
             ui.msg_low = (uint8_t)LP_TAKE;   /* (over a take, on the bottom line: the header stays the take's) */
             if (ui.page == PAGE_EDIT && on_t8l())
                 say_t8l("NOTHING TO EDIT");
@@ -2744,7 +2791,7 @@ static void input(void)
     ui_step_isr = ui.page == PAGE_STEP;
     lit_btn = (lp.req == LQ_ARM || (lp.state != LP_IDLE && (!(lp.first && lp.stop) || (plat_ms() >> 7 & 1u))) ? 1u << B_REC : 0u) |
               (ui.page == PAGE_STEP ? 1u << B_SEQ : 0u) |
-              (ui.page == PAGE_FX || ui.page == PAGE_EQ ? 1u << B_FX : 0u) | (ui.page == PAGE_ENV ? 1u << B_ENV : 0u) | (ui.page == PAGE_LFO ? 1u << B_LFO : 0u) | (ui.page == PAGE_EDIT || ui.page == PAGE_EDIT2 ? 1u << B_EDIT : 0u) | (ui.page == PAGE_ARP ? 1u << B_ARP : 0u) | (ui.page == PAGE_GLO ? 1u << B_GLO : 0u) | (seq_play_req ? 1u << B_PLAY : 0u);
+              (ui.page == PAGE_FX || ui.page == PAGE_EQ ? 1u << B_FX : 0u) | (ui.page == PAGE_ENV ? 1u << B_ENV : 0u) | (ui.page == PAGE_LFO ? 1u << B_LFO : 0u) | (ui.page == PAGE_EDIT || ui.page == PAGE_EDIT2 ? 1u << B_EDIT : 0u) | (ui.page == PAGE_ARP ? 1u << B_ARP : 0u) | (ui.page == PAGE_GLO || ui.page == PAGE_GLO2 ? 1u << B_GLO : 0u) | (seq_play_req ? 1u << B_PLAY : 0u);
     if (ui.page == PAGE_STEP) {
         for (k = 0; k < seq_len; k++)        /* (the page shown; the step playing lit only when it is that page) */
             if ((step_on[ui.sel][seq_view * NSTEP + k] != 0) != (seq_play_req && seq_pg == seq_view && seq_step_now == k))
@@ -2792,6 +2839,10 @@ static void page_words(uint32_t pg, char w[4][28], int32_t *pos)
         p4[1] = t->fit * 226 / ((int32_t)NFIT - 1);
         p4[2] = seq_sig * 226 / ((int32_t)NSIG - 1);
         p4[3] = clamp((int32_t)(44100.0f * 15.0f / (ck_tick_frames() * 6.0f) + 0.5f) - 40, 0, 200) * 226 / 200;
+    } else if (pg == 5u) {                   /* GLO page 2 (4.20): KNOB 1 the USB port, SLAVE (device) or MOTHER (host) */
+        text_cat(w[0], usb_host_on ? "MOTHER" : "SLAVE");
+        p4[0] = usb_host_on ? 226 : 0;
+        p4[1] = p4[2] = p4[3] = 0;
     } else if (pg == 4u) {                   /* the EQ: "+3 DB", "1300 HZ" */
         for (q = 0; q < 4u; q++) {
             const int32_t v = t->eq[q];
@@ -2917,7 +2968,7 @@ static void draw_header(void)
         }
     } else {
         int32_t x = cv_text(6, 0, &FONT_B, APP_NAME, C_ORANGE);
-        cv_text(x + 8, 2, &FONT_XS, ui.page == PAGE_STEP ? "STEPS" : ui.page == PAGE_FX ? "FX" : ui.page == PAGE_ENV ? "ENV" : ui.page == PAGE_LFO ? "LFO" : ui.page == PAGE_EDIT ? "EDIT 1" : ui.page == PAGE_ARP ? "ARP" : ui.page == PAGE_EDIT2 ? "EDIT 2" : ui.page == PAGE_GLO ? "GLO" : ui.page == PAGE_EQ ? "FX 2 EQ" : "TRACKS",
+        cv_text(x + 8, 2, &FONT_XS, ui.page == PAGE_STEP ? "STEPS" : ui.page == PAGE_FX ? "FX" : ui.page == PAGE_ENV ? "ENV" : ui.page == PAGE_LFO ? "LFO" : ui.page == PAGE_EDIT ? "EDIT 1" : ui.page == PAGE_ARP ? "ARP" : ui.page == PAGE_EDIT2 ? "EDIT 2" : ui.page == PAGE_GLO ? "GLO" : ui.page == PAGE_GLO2 ? "GLO 2" : ui.page == PAGE_EQ ? "FX 2 EQ" : "TRACKS",
                 C_GRAY);
         t[0] = 0;
         text_cat(t, "OCT ");
@@ -3075,11 +3126,11 @@ static void draw_knobs(void)                 /* the four knobs of the selected t
     cv_begin(240, 52, C_BLACK);
     cv_rect(0, 0, 240, 1, C_LINE);
     if (ui.page >= PAGE_EDIT) {              /* the EDIT, ARP, GLO and EQ pages: their four knobs and their values */
-        static const char *const N4[5][4] = {{"START", "REVERSE", "LOOP", "LENGTH"}, {"RATE", "MODE", "OCTAVE", "GATE"},
+        static const char *const N4[6][4] = {{"START", "REVERSE", "LOOP", "LENGTH"}, {"RATE", "MODE", "OCTAVE", "GATE"},
                                              {"SWING", "FIT", "TIME SIG", "TEMPO"}, {"BLUETOOTH", "PLAY MODE", "LENGTH", "LATCH"},
-                                             {"LOW", "MID", "MID FREQ", "HIGH"}};
-        static const char *const BACK[5] = {"EDIT: PAGE 2", "ARP: BACK TO THE TRACKS", "EDIT: BACK TO THE TRACKS",
-                                            "GLO: BACK   REC: DISCONNECT", "FX: BACK TO THE TRACKS"};
+                                             {"LOW", "MID", "MID FREQ", "HIGH"}, {"USB", "", "", ""}};
+        static const char *const BACK[6] = {"EDIT: PAGE 2", "ARP: BACK TO THE TRACKS", "EDIT: BACK TO THE TRACKS",
+                                            "GLO: PAGE 2   REC: DISCONNECT", "FX: BACK TO THE TRACKS", "GLO: BACK TO THE TRACKS"};
         const uint32_t pg = PG4(ui.page);
         char w4[4][28];
         page_words(pg, w4, 0);
@@ -3669,11 +3720,33 @@ void app_ui_init(void)
     app_say("STACK", APP_VERSION);
 }
 
+static void usb_host_frame(void)             /* 4.20: what the USB port says (a MOTHER's device), and a session's end */
+{
+    uint32_t i;
+    int m = plat_usb_host_msg();
+    if (plat_usb_lost()) {                   /* the device (or the computer) is gone: what its notes hold lets go */
+        for (i = 0; i < NVOICE; i++)
+            if (voice[i].state == V_HELD && !voice[i].seq)
+                voice[i].state = V_REL;
+        for (i = 0; i < NTRK; i++)
+            usb_last[i] = 0;
+    }
+    if (m == USBH_MSG_MIDI)
+        app_say("USB:", "DEVICE CONNECTED");
+    else if (m == USBH_MSG_NOMIDI)
+        app_say("USB:", "NOT A MIDI DEVICE");
+    else if (m == USBH_MSG_LOW)
+        app_say("USB:", "NEEDS POWER (HUB)");
+    else if (m == USBH_MSG_LOST && usb_host_on)
+        app_say("USB:", "DEVICE LOST");
+}
+
 void app_frame(void)
 {
     static uint32_t last_step = 255, last_play = 2;
     uint32_t now = plat_ms();
     input();
+    usb_host_frame();
     my_frame();
     if (mute_frame())
         ui.redraw = 1;
@@ -3835,6 +3908,8 @@ int app_expect(const char *what, int *got)
         *got = ui.page;
     else if (!strcmp(what, "playing"))
         *got = seq_play_req;
+    else if (!strcmp(what, "usb_host"))      /* GLO 2's USB: 1 MOTHER (host), 0 SLAVE (device) */
+        *got = usb_host_on;
     else if (!strcmp(what, "notes_out"))     /* messages sent over USB, the clock, Start and Stop left out */
         *got = (int)plat_midi_count(PORT_USB, 1);
     else if (!strcmp(what, "bt"))            /* a Bluetooth link listens */
