@@ -2258,7 +2258,7 @@ static void knob_turn(uint32_t k, int32_t e)
             ui.hot = 2;
             ui.hot_t = plat_ms();
             if (to != (int32_t)seq_pages) {
-                char n[4];
+                char n[12];                 /* (4.22: was 4, "2 BARS" is 7) */
                 if (to > (int32_t)seq_pages)
                     seq_grow((uint32_t)to);
                 else
@@ -3081,7 +3081,7 @@ static void draw_tracks(void)                /* the play page: the eight tracks,
 static void draw_steps(void)                 /* the step page: the selected track's 16 steps, two rows of eight */
 {
     uint32_t i, drum;
-    char t[28], n[8];
+    char t[48], n[8];                  /* (4.22: t was 28, "4/4: WHITE KEYS 1-16, STEP ON / OFF" is 36) */
     const sound_t *s = list_sound(trk[ui.sel].sound);
     drum = s && (s->flags & SF_DRUM);
     cv_begin(240, 80, C_BLACK);
@@ -3392,9 +3392,9 @@ static void draw_lfo(void)
  * words and a line that shows where the knob stands */
 static void draw_page4(uint32_t pg)
 {
-    static const char *const NAME[5][4] = {{"START", "REVERSE", "LOOP", "LENGTH"}, {"RATE", "MODE", "OCTAVE", "GATE"},
+    static const char *const NAME[6][4] = {{"START", "REVERSE", "LOOP", "LENGTH"}, {"RATE", "MODE", "OCTAVE", "GATE"},
                                            {"SWING", "FIT", "TIME SIG", "TEMPO"}, {"BLUETOOTH", "PLAY MODE", "LENGTH", "PERFORM LATCH"},
-                                           {"EQ LOW", "EQ MID", "MID FREQ", "EQ HIGH"}};
+                                           {"EQ LOW", "EQ MID", "MID FREQ", "EQ HIGH"}, {"USB", "USB NOTES", "", ""}};   /* 4.22: GLO page 2 too (it read past the end) */
     const track_t *tr = &trk[ui.sel];
     const sound_t *snd = list_sound(tr->sound);
     const uint32_t t8 = !pg && on_t8l();
