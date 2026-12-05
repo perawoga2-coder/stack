@@ -451,11 +451,28 @@ knobs and steps, also while the loop is on one of them.
   `SAVED SONG CLEARED` and the FM-1 is as new.
 - If you let go of SAVE before the bar is full, nothing is cleared: that is a normal press, and the song is saved.
 
+## MUTE (tap HOME) (since 4.23)
+
+Tap HOME (a quick press; held for half a second it is the mushroom view) and the screen is the MUTE page: the eight
+tracks, as on the play page. The black keys 1 to 8 are tracks 1 to 8. Press one and its track is muted (the row says
+`MUTE`, the key goes dark); press it again and the track sounds again (the key is lit). Mute any tracks you like, one or
+several. Tap HOME again to go back to the tracks.
+
+- A muted track is not stopped: its steps, the clock and its voices go on, only its sound is let down over a few
+  milliseconds. When you let it in again it comes in on the beat, where the pattern is by then. The looper's track
+  (T8L, T7L) is muted the same way.
+- On the MUTE page the keys play no notes. KNOB 1 to 4 are the tracks' knobs, as on the play page.
+- Over USB (a MOTHER, or a SLAVE with USB NOTES on) and over Bluetooth, a muted track sends no notes. A note that
+  is already on is still let go.
+- A mute is not saved: at every start all the tracks sound.
+- Made for playing with more than one FM-1: set each one up with its tracks muted, then let the tracks in one by one,
+  on each FM-1, when you want them.
+
 ## The mushroom view
 
 ![The mushroom view: psychedelic mushrooms drawn in letters, with six small coloured equalizers around them](img/city.png)
 
-Hold HOME for half a second and the screen shows psychedelic mushrooms, drawn in letters on a dotted ground. It never
+Hold HOME for half a second (a tap is the MUTE page, above) and the screen shows psychedelic mushrooms, drawn in letters on a dotted ground. It never
 appears by itself. (Before 4.11-beta this was a city at night; 4.11-beta showed a face.)
 
 The mushrooms move with the sound. The caps are rings of the rainbow, and the louder the music, the faster the

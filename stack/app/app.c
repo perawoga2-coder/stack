@@ -288,10 +288,15 @@ static uint8_t seq_made = 1;                 /* the pages that have been made (o
  * As a device nothing of the notes goes out over USB (the Burger Studio app plays its own pads on any note that comes in) */
 static volatile uint8_t usb_host_on;
 static volatile uint8_t usb_notes_on;        /* 4.21: GLO page 2's KNOB 2: a SLAVE sends the notes over USB as well (off: none) */
+/* 4.23: a track MUTE, on the MUTE page (HOME tapped; black keys 1 to 8, a track each). The pattern, the clock and the
+ * voices of a muted track go on; only its sound is let down (over ~6 ms, to nothing) and brought back, so a track let
+ * in comes in on the beat. A MOTHER's device (and a SLAVE's USB notes) get no note from it. Never saved: a start has
+ * every track sounding */
+static volatile uint8_t trk_mute;            /* bit t: track t is muted */
 static uint8_t usb_last[NTRK];               /* the pattern's note a track sent last, plus 1 (0: none), to be let go */
 static void usb_note(uint32_t on, uint32_t t, uint32_t note, uint32_t vel)
 {
-    if (usb_host_on || usb_notes_on)
+    if ((usb_host_on || usb_notes_on) && !(on && (trk_mute >> (t & 7u) & 1u)))   /* (a note off always goes: none is left held) */
         plat_midi_send((on ? 0x09u : 0x08u) | (uint32_t)((on ? 0x90u : 0x80u) | (t & 7u)) << 8 | (note & 127u) << 16 | (vel & 127u) << 24,
                        TO_USB);
 }
@@ -782,7 +787,7 @@ static void seq_fire(uint32_t step, uint32_t delay)
         }
         if (step_on[t][i]) {
             voice_start(t, step_note[t][i], 100, delay, 1, 0);
-            if (usb_host_on || usb_notes_on) {
+            if ((usb_host_on || usb_notes_on) && !(trk_mute >> t & 1u)) {   /* (4.23: a muted track sends none, nor its off) */
                 usb_note(1, t, step_note[t][i], 100);
                 usb_last[t] = (uint8_t)(step_note[t][i] + 1u);
             }
@@ -1403,6 +1408,8 @@ static void render_part(int32_t *lr, uint32_t n, float gain)
 #endif
                 }
         }
+        if (trk_mute >> t & 1u)                  /* 4.23: MUTE: the track's sound down to nothing and up again on LEVEL's ramp */
+            g_t = 0.0f;
         if (!anyr) {
             recf[t][0] = recf[t][1] = recf[t][2] = recf[t][3] = 0.0f;
             memset(recx[t], 0, sizeof recx[t]);
@@ -1886,7 +1893,8 @@ void app_init(void)
 }
 
 /* --------------------------------------------------------------------- UI --- */
-enum { PAGE_PLAY, PAGE_STEP, PAGE_FX, PAGE_ENV, PAGE_LFO, PAGE_EDIT, PAGE_ARP, PAGE_EDIT2, PAGE_GLO, PAGE_EQ, PAGE_GLO2 };
+enum { PAGE_PLAY, PAGE_STEP, PAGE_FX, PAGE_ENV, PAGE_LFO, PAGE_EDIT, PAGE_ARP, PAGE_EDIT2, PAGE_GLO, PAGE_EQ, PAGE_GLO2,
+       PAGE_MUTE /* 4.23: HOME tapped; after the pages with four knobs, which are PAGE_EDIT and up (PG4) but this one */ };
 #define PG4(p) ((p) == PAGE_EDIT ? 0u : (p) == PAGE_ARP ? 1u : (p) == PAGE_EDIT2 ? 2u : (p) == PAGE_EQ ? 4u : (p) == PAGE_GLO2 ? 5u : 3u)   /* page_words' pages */
 static struct {
     char msg[2][28];                     /* a short message over the header */
@@ -2560,6 +2568,22 @@ static void input(void)
                 continue;
             }
         }
+        if (ui.page == PAGE_MUTE && down) {  /* 4.23: the MUTE page: black keys 1 to 8 mute or let in tracks 1 to 8; no note */
+            uint32_t j;
+            ui.fx_keys |= bit;               /* (the let-go of this key is no note either) */
+            for (j = 0; j < NTRK && BK[j] != k; j++)
+                ;
+            if (j < NTRK) {
+                char a[28];
+                trk_mute = (uint8_t)(trk_mute ^ 1u << j);
+                a[0] = 0;
+                trk_text(j, a);
+                text_cat(a, trk_mute >> j & 1u ? " MUTED" : " SOUNDS");
+                app_say(a, "");
+                ui.redraw = 1;
+            }
+            continue;
+        }
         if (on_t8l()) {                      /* the looper's track: the keys are silent, and the screen says why */
             if (down)
                 say_t8l("SELECT ANOTHER");
@@ -2603,7 +2627,7 @@ static void input(void)
             ui.trk_of[k] = ui.sel;
             ev_put(QE_ON, ui.sel, (uint32_t)note, v ? v : 100u);
             usb_note(1, ui.sel, (uint32_t)note, v ? v : 100u);   /* (a MOTHER's device only) */
-            if (ck_ble)                     /* over Bluetooth the keys' notes go out (0.6.1); over USB none, as below */
+            if (ck_ble && !(trk_mute >> ui.sel & 1u))   /* over Bluetooth the keys' notes go out (0.6.1; 4.23: not a muted track's); over USB none, as below */
                 plat_midi_send(0x09u | 0x90u << 8 | (uint32_t)note << 16 | (v ? v : 100u) << 24, TO_BLE);
             /* (the keys send no MIDI notes: up to 0.2.2-test they did, and the Burger Studio app plays its own drum
              * pads on any note that comes in, pad = note % 32, which came back through the FM-1's USB audio and
@@ -2752,8 +2776,15 @@ static void input(void)
             city_open(1);
         }
         if (released >> B_HOME & 1u) {
-            if (ui.home_t)
-                app_say("HOLD HOME:", "MUSHROOMS");
+            if (ui.home_t) {                 /* 4.23: HOME tapped: the MUTE page, and back (held: the mushrooms, above) */
+                ui.page = ui.page == PAGE_MUTE ? PAGE_PLAY : PAGE_MUTE;
+                ui.held_step = -1;
+                for (e = 0; e < (int32_t)NKEYS; e++)    /* keys held across the change let go (as the other pages' buttons do) */
+                    if (ui.keys >> e & 1u)
+                        ev_put(QE_OFF, ui.trk_of[e], ui.note_of[e], 0);
+                ui.redraw = 1;
+                app_say(ui.page == PAGE_MUTE ? "MUTE PAGE" : "TRACKS PAGE", ui.page == PAGE_MUTE ? "BLACK KEYS 1-8" : "");
+            }
             ui.home_t = 0;
         }
     }
@@ -2807,6 +2838,10 @@ static void input(void)
         for (k = 0; k < seq_len; k++)        /* (the page shown; the step playing lit only when it is that page) */
             if ((step_on[ui.sel][seq_view * NSTEP + k] != 0) != (seq_play_req && seq_pg == seq_view && seq_step_now == k))
                 lit_keys |= 1u << WK[k];
+    } else if (ui.page == PAGE_MUTE) {       /* 4.23: black keys 1 to 8 lit while their track sounds, dark when it is muted */
+        for (k = 0; k < NTRK; k++)
+            if (!(trk_mute >> k & 1u))
+                lit_keys |= 1u << BK[k];
     } else {
         lit_keys = keys;
     }
@@ -2981,7 +3016,7 @@ static void draw_header(void)
         }
     } else {
         int32_t x = cv_text(6, 0, &FONT_B, APP_NAME, C_ORANGE);
-        cv_text(x + 8, 2, &FONT_XS, ui.page == PAGE_STEP ? "STEPS" : ui.page == PAGE_FX ? "FX" : ui.page == PAGE_ENV ? "ENV" : ui.page == PAGE_LFO ? "LFO" : ui.page == PAGE_EDIT ? "EDIT 1" : ui.page == PAGE_ARP ? "ARP" : ui.page == PAGE_EDIT2 ? "EDIT 2" : ui.page == PAGE_GLO ? "GLO" : ui.page == PAGE_GLO2 ? "GLO 2" : ui.page == PAGE_EQ ? "FX 2 EQ" : "TRACKS",
+        cv_text(x + 8, 2, &FONT_XS, ui.page == PAGE_STEP ? "STEPS" : ui.page == PAGE_FX ? "FX" : ui.page == PAGE_ENV ? "ENV" : ui.page == PAGE_LFO ? "LFO" : ui.page == PAGE_EDIT ? "EDIT 1" : ui.page == PAGE_ARP ? "ARP" : ui.page == PAGE_EDIT2 ? "EDIT 2" : ui.page == PAGE_GLO ? "GLO" : ui.page == PAGE_GLO2 ? "GLO 2" : ui.page == PAGE_EQ ? "FX 2 EQ" : ui.page == PAGE_MUTE ? "MUTE" : "TRACKS",
                 C_GRAY);
         t[0] = 0;
         text_cat(t, "OCT ");
@@ -3063,6 +3098,10 @@ static void draw_tracks(void)                /* the play page: the eight tracks,
                     cv_rect(204, y + 8, 30, 3, sel ? C_BLACK : C_LINE);
                     cv_rect(204, y + 8, w, 3, sel ? C_WHITE : C_AMB);
                 }
+                if (trk_mute >> k & 1u) {            /* 4.23: a muted track says so where its level is */
+                    cv_rect(196, y + 2, 44, 15, sel ? C_ORANGE : C_BLACK);
+                    cv_text(200, y + 4, &FONT_XS, "MUTE", sel ? C_BLACK : C_ORANGE);
+                }
                 continue;
             }
             cv_text(6, y + 2, &FONT_B, n, sel ? C_BLACK : C_GRAY);
@@ -3072,6 +3111,10 @@ static void draw_tracks(void)                /* the play page: the eight tracks,
                 int32_t w = (int32_t)trk[k].level * 30 / 100;
                 cv_rect(204, y + 8, 30, 3, sel ? C_BLACK : C_LINE);
                 cv_rect(204, y + 8, w, 3, sel ? C_WHITE : C_AMB);
+            }
+            if (trk_mute >> k & 1u) {                /* 4.23: a muted track says so where its level is */
+                cv_rect(196, y + 2, 44, 15, sel ? C_ORANGE : C_BLACK);
+                cv_text(200, y + 4, &FONT_XS, "MUTE", sel ? C_BLACK : C_ORANGE);
             }
         }
         cv_blit(0, 28 + half * 80u);
@@ -3138,7 +3181,7 @@ static void draw_knobs(void)                 /* the four knobs of the selected t
     HOST_DROP(host_corner);
     cv_begin(240, 52, C_BLACK);
     cv_rect(0, 0, 240, 1, C_LINE);
-    if (ui.page >= PAGE_EDIT) {              /* the EDIT, ARP, GLO and EQ pages: their four knobs and their values */
+    if (ui.page >= PAGE_EDIT && ui.page != PAGE_MUTE) {   /* the EDIT, ARP, GLO and EQ pages: their four knobs and their values */
         static const char *const N4[6][4] = {{"START", "REVERSE", "LOOP", "LENGTH"}, {"RATE", "MODE", "OCTAVE", "GATE"},
                                              {"SWING", "FIT", "TIME SIG", "TEMPO"}, {"BLUETOOTH", "PLAY MODE", "LENGTH", "LATCH"},
                                              {"LOW", "MID", "MID FREQ", "HIGH"}, {"USB", "USB NOTES", "", ""}};
@@ -3621,12 +3664,12 @@ static void draw(void)
         draw_env();
     else if (ui.page == PAGE_LFO)
         draw_lfo();
-    else if (ui.page >= PAGE_EDIT)
+    else if (ui.page >= PAGE_EDIT && ui.page != PAGE_MUTE)
         draw_page4(PG4(ui.page));
     else if (ui.page == PAGE_STEP)
         draw_steps();
     else
-        draw_tracks();
+        draw_tracks();                       /* (the MUTE page too: its rows say MUTE) */
     draw_knobs();
 }
 
@@ -3919,6 +3962,8 @@ int app_expect(const char *what, int *got)
         *got = *lvl_of(ui.sel);
     else if (!strcmp(what, "page"))
         *got = ui.page;
+    else if (!strcmp(what, "mute_mask"))     /* 4.23: the MUTE page: bit t, track t muted */
+        *got = trk_mute;
     else if (!strcmp(what, "playing"))
         *got = seq_play_req;
     else if (!strcmp(what, "usb_host"))      /* GLO 2's USB: 1 MOTHER (host), 0 SLAVE (device) */

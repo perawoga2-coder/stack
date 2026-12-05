@@ -46,7 +46,7 @@ Firmware Hub (card: `fmhub.json`, image `stack/docs/card.png`). Identity `FM-1_3
 
 1. A bug: a failing test first.
 2. **All simulator tests pass**, from `stack/`:
-   `for t in basic limiter sounds receive keys fx env looper mute clock lfo edit arp ble edit2 glo save save_my city perform dump pages mirror usbhost; do app/build/host/stack_host app/tests/$t.txt OUTDIR; done`
+   `for t in basic limiter sounds receive keys fx env looper mute clock lfo edit arp ble edit2 glo save save_my city perform dump pages mirror usbhost mutepage; do app/build/host/stack_host app/tests/$t.txt OUTDIR; done`
    then `python3 tools/mirror_check.py OUTDIR` (FM Monitor, 4.19: the mirror's stream against the screen; no line `FAIL`)
    (no line `FAIL`). When VERSION changes: `python3 tools/make_dump_test.py > app/tests/dump.txt`.
 3. **WAV identity**: run the tests of the version before into another folder and compare the WAVs; only the ones
@@ -80,7 +80,7 @@ the manual) is the new release, and set the STACK card's version on the owner's 
 - REC: records at once; held 5 s clears the whole loop. GLO held, then OCT- (4.18: at once, nothing said): the last layer goes.
 - GLO page: K1 BLUETOOTH, K2 PLAY MODE (CHAIN / PAGE), K3 LENGTH, K4 PERFORM LATCH; REC there is DISCONNECT. GLO again: page 2 (4.20): K1 USB, SLAVE (device) / MOTHER (host); GLO once more: back.
 - FX opens on release; FX held + black keys 1-4: the page from the next bar (CHAIN). SEL held: PERFORM.
-- HOME held: the mushroom view. SAVE: keeps the song (4 pages since 4.16); held 2 s: clears it.
+- HOME held: the mushroom view; HOME tapped (4.23): the MUTE page, black keys 1-8 = tracks 1-8. SAVE: keeps the song (4 pages since 4.16); held 2 s: clears it.
 - SELECT: tempo.
 
 ## Waiting

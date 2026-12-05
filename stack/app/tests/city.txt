@@ -246,7 +246,7 @@ key w4 up
 expect page 3
 tap ENV
 wait 40
-# HOME tapped: nothing but a word
+# HOME tapped: the MUTE page (4.23; before, a word), the mushrooms stay for HOME held
 tap HOME
 wait 40
 expect city 0
