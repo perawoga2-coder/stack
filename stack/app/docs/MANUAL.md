@@ -110,16 +110,20 @@ How the pages play is GLO's K2 PLAY MODE:
 
 Press FX to open the page (since 4.16 it opens when you let FX go). Press FX again for page 2, the EQ (below). Press
 FX once more to go back to the tracks.
-Each track has two effect slots, A and B.
+The page is one long list of every effect on the track you are on (choose the track first, on the tracks' page). Four
+rows show at a time; a bar at the right edge says where you are in the list. Every effect has its own level, and all of
+them can play at the same time, mixed together. Each track has its own list.
 
-| Knob | What it does |
+| Control | What it does |
 |---|---|
-| K1 | Picks the effect in slot A. |
-| K2 | The amount of slot A. The middle is off. Left and right give two flavours. |
-| K3 | Picks the effect in slot B. |
-| K4 | The amount of slot B. |
+| ALGORITHM | Moves up and down the list (the lit row). On this page it does not change the track: to go to another track, leave the page first. |
+| K1 | The level of the effect on the lit row, from 0 (off) up to FULL. |
+| K2 | Its flavour: turn left for the left one, right for the right one (the table below). |
 
-| Effect | Knob left | Knob right |
+A row with a level above 0 is on. The list is kept by SAVE, every level and every flavour. A song saved before 4.24
+with two effect slots loads into the list: each slot's effect at the level its knob stood at.
+
+| Effect | Left | Right |
 |---|---|---|
 | DELAY | SLAP | LONG (in time with the tempo) |
 | ECHO | SHORT | ENDLESS |

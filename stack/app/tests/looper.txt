@@ -718,7 +718,7 @@ expect loop_has 0
 turn ALGO 4
 wait 60
 expect track 5
-expect fxa 0
+expect fxon 0
 wav looper_fx_dry.wav
 tap REC
 wait 30
@@ -743,12 +743,11 @@ wait 200
 expect loop_has 0
 tap FX
 wait 60
-turn K1 3
+fxset 3 50 R
 wait 30
-expect fxa 3
-turn K2 60
+expect fxl3 50
 wait 30
-expect fxak 53
+expect fxs3 1
 # FX twice: its page 2 (the EQ, 4.06), then back (in the 140 ms one press and a wait took before)
 press FX
 wait 38
@@ -776,11 +775,9 @@ wait 2000
 wavstop
 tap FX
 wait 60
-turn K2 -53
-turn K1 -3
+fxset 3 0 L
 wait 30
-expect fxa 0
-expect fxak 0
+expect fxon 0
 # FX twice: its page 2 (the EQ, 4.06), then back (in the 140 ms one press and a wait took before)
 press FX
 wait 38

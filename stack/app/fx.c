@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Maker Hip */
-/* STACK: the effects. Each track has two slots, A and B; a slot has an effect and one knob, 0 in the middle (off,
- * FX_DEAD detents each way), the amount growing with the distance from it, each side its own flavour.
+/* STACK: the effects. (4.24: each track has the whole list, every effect with its own level 0 .. FX_LV and a side, all
+ * able to run at once; before, two slots A and B, each an effect and one knob, 0 in the middle: off, FX_DEAD detents each
+ * way, the amount growing with the distance from it, each side its own flavour.)
  * Written for STACK. ROBOT follows the idea of the Burger Studio app's own RobotFx (Maker Hip's Robot.kt: the sound
  * times a 50 Hz tone, and a 5 ms comb). Part of the unity build: included by app.c.
  *
@@ -21,16 +22,12 @@ static const char *const FX_NAME[NFX] = {"OFF", "DELAY", "ECHO", "REVERB", "TAPE
 static const char *const FX_SIDE[NFX][2] = {{"", ""}, {"SLAP", "LONG"}, {"SHORT", "ENDLESS"}, {"ROOM", "HALL"},
                                             {"SLOW", "FAST"}, {"METAL", "ROBOT"}, {"DEEP", "SHARP"}, {"WARM", "FUZZ"},
                                             {"WIDE", "WOBBLE"}, {"VINYL", "8-BIT"}};
-#define FX_DEAD 3                        /* the knob: -FX_DEAD .. +FX_DEAD is off */
+#define FX_DEAD 3                        /* (before 4.24: the knob's -FX_DEAD .. +FX_DEAD was off; now only a song of before) */
 #define FX_MAX (50 + FX_DEAD)
-
-/* the knob as an amount 0..1 and its side (0 left, 1 right) */
-static float fx_amount(int32_t k, uint32_t *side)
-{
-    *side = k > 0;
-    k = k < 0 ? -k : k;
-    return k <= FX_DEAD ? 0.0f : (float)(k - FX_DEAD) * (1.0f / 50.0f);
-}
+/* 4.24: the FX page is one long list, every effect (all but OFF) with its own level 0 .. FX_LV on a track, all of them
+ * able to run at once; a flag a track says which side (flavour) of each one it plays (K2) */
+#define FX_LV 50
+_Static_assert(NFXR == NFX - 1, "the list's rows: effect 1 .. NFX - 1");
 
 /* ---------------------------------------------------------------- on a track --- */
 typedef struct {

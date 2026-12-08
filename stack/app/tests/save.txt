@@ -31,10 +31,9 @@ turn K4 -30
 wait 40
 tap FX
 wait 40
-turn K1 2
-turn K2 30
+fxset 2 27 R
 wait 40
-expect fxa 2
+expect fxl2 27
 tap FX
 wait 40
 tap ENV
@@ -120,8 +119,8 @@ expect pitch 3
 expect filt -12
 expect decay 70
 expect level 50
-expect fxa 2
-expect fxak 30
+expect fxl2 27
+expect fxs2 1
 expect env_a 25
 expect env_s 60
 expect lfo_a 45

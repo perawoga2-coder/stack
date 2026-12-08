@@ -1,0 +1,274 @@
+# STACK 4.24 in the host simulator: the FX page as one long list (as Drum X 0.13). Every effect of the selected track in a row;
+# ALGORITHM scrolls the list (it no longer picks the track there), KNOB 1 is the level of the row the cursor is on, 0 .. full,
+# KNOB 2 its side; every effect above 0 plays, all of them at once.
+#   app/build/host/stack_host app/tests/fxlist.txt app/build/host
+master 4096
+wait 2200
+turn ALGO 4
+wait 30
+expect track 5
+expect sound 33
+# --- the page opens with nothing on and the cursor on the first row (DELAY)
+tap FX
+wait 60
+expect page 2
+expect fxrow 0
+expect fxon 0
+shot fxlist_top.png
+# --- ALGORITHM scrolls the list and leaves the track alone; it stops at both ends (9 effects, rows 0 .. 8)
+turn ALGO 3
+wait 40
+expect fxrow 3
+expect track 5
+turn ALGO 40
+wait 40
+expect fxrow 8
+expect track 5
+shot fxlist_bottom.png
+turn ALGO -40
+wait 40
+expect fxrow 0
+turn ALGO 4
+wait 40
+expect fxrow 4
+shot fxlist_middle.png
+turn ALGO -4
+wait 40
+expect fxrow 0
+# --- KNOB 1: the level of the row, 0 to full (50); it stops at both ends; the other rows stay as they were
+turn K1 5 10
+wait 40
+expect fxl1 5
+expect fxon 1
+turn K1 80 10
+wait 40
+expect fxl1 50
+turn K1 -80 10
+wait 40
+expect fxl1 0
+expect fxon 0
+turn K1 12 10
+turn ALGO 1
+wait 40
+turn K1 30 10
+wait 40
+expect fxrow 1
+expect fxl1 12
+expect fxl2 30
+expect fxon 2
+shot fxlist_two.png
+# --- KNOB 2: the side of the row (left 0, right 1), by the way it turns; the other rows keep theirs
+expect fxs2 0
+turn K2 1 10
+wait 40
+expect fxs2 1
+expect fxs1 0
+turn K2 -1 10
+wait 40
+expect fxs2 0
+turn K2 1 10
+wait 40
+expect fxs2 1
+# --- every effect on at once: each row at its own level, the sides mixed; nothing clips, the sound is all of them
+turn ALGO -40
+wait 40
+turn K1 -80 10
+turn ALGO 1
+wait 40
+turn K1 -80 10
+turn ALGO -1
+wait 40
+expect fxon 0
+expect fxrow 0
+turn K1 10 10
+turn ALGO 1
+wait 40
+turn K1 12 10
+turn ALGO 1
+wait 40
+turn K1 14 10
+turn ALGO 1
+wait 40
+turn K1 16 10
+turn ALGO 1
+wait 40
+turn K1 18 10
+turn ALGO 1
+wait 40
+turn K1 20 10
+turn ALGO 1
+wait 40
+turn K1 22 10
+turn ALGO 1
+wait 40
+turn K1 24 10
+turn ALGO 1
+wait 40
+turn K1 26 10
+wait 40
+expect fxrow 8
+expect fxon 9
+expect fxl1 10
+expect fxl2 12
+expect fxl3 14
+expect fxl4 16
+expect fxl5 18
+expect fxl6 20
+expect fxl7 22
+expect fxl8 24
+expect fxl9 26
+shot fxlist_all_end.png
+turn ALGO -4
+wait 40
+shot fxlist_all_middle.png
+turn ALGO -4
+wait 40
+# the right side of the odd ones
+turn K2 1 10
+turn ALGO 2
+turn K2 1 10
+turn ALGO 2
+turn K2 1 10
+wait 40
+wav fxlist_all.wav
+key 7 down 100
+wait 380
+key 7 up
+wait 120
+key 11 down 100
+wait 380
+key 11 up
+wait 120
+key 14 down 100
+wait 380
+key 14 up
+wait 120
+wait 2500
+wavstop
+expect lim_clips 0
+expect lim_peak >50
+# --- another track has its own list: none on there; the first track still has all nine
+tap FX
+wait 60
+expect page 9
+turn ALGO 1
+wait 40
+expect track 6
+tap FX
+wait 60
+expect page 0
+tap FX
+wait 60
+expect page 2
+expect fxon 0
+turn ALGO 1
+wait 40
+turn K1 7 10
+wait 40
+expect fxon 1
+tap FX
+wait 60
+turn ALGO -1
+wait 40
+tap FX
+wait 60
+tap FX
+wait 60
+expect track 5
+expect fxon 9
+# --- the keys play while the page is up: and PRESET still changes the sound
+turn PRESET -14
+wait 40
+expect sound 19
+turn PRESET 14
+wait 40
+expect sound 33
+# --- SAVE keeps the whole list, every level and side; a start brings it back (a restart keeps the screen as it was: the FX page)
+tap FX
+wait 60
+tap FX
+wait 60
+expect page 0
+tap SAVE
+wait 200
+expect store_writes 1
+reboot
+wait 2200
+tap FX
+wait 60
+expect page 2
+expect track 5
+expect fxon 9
+expect fxl1 10
+expect fxl2 12
+expect fxl7 22
+expect fxl9 26
+# --- a song 4.23 kept (the effects in the two slots A, B of the track): read as a list; then SAVE keeps it in the new form
+expect song_v423 0
+reboot
+wait 2200
+# (to track 1: the EQ page, ALGORITHM, and back to the effects)
+tap FX
+wait 60
+turn ALGO -8
+wait 40
+tap FX
+wait 60
+tap FX
+wait 60
+expect page 2
+expect track 1
+# track 1: ECHO left 30, OVERDRIVE right 20
+expect fxon 2
+expect fxl2 30
+expect fxs2 0
+expect fxl7 20
+expect fxs7 1
+shot fxlist_v423.png
+# track 2: REVERB in both slots: the higher, 40, right
+tap FX
+wait 60
+turn ALGO 1
+wait 40
+tap FX
+wait 60
+tap FX
+wait 60
+expect track 2
+expect fxon 1
+expect fxl3 40
+expect fxs3 1
+# track 3: DELAY with the knob in the dead zone: off
+tap FX
+wait 60
+turn ALGO 1
+wait 40
+tap FX
+wait 60
+tap FX
+wait 60
+expect track 3
+expect fxon 0
+# kept again, in the new form, and read back the same
+tap FX
+wait 60
+tap FX
+wait 60
+tap SAVE
+wait 200
+reboot
+wait 2200
+tap FX
+wait 60
+tap FX
+wait 60
+turn ALGO -8
+wait 40
+tap FX
+wait 60
+tap FX
+wait 60
+expect track 1
+expect fxl2 30
+expect fxl7 20
+expect fxs7 1

@@ -179,6 +179,7 @@ static void cat_text(uint32_t i, char *b)    /* "KEYS 3/15": the group and the p
 #define FILT_DEAD 3                      /* FILTER: -FILT_DEAD .. +FILT_DEAD is off (seven detents wide) */
 #define FILT_MAX (50 + FILT_DEAD)
 enum { ED_LOOP_AUTO, ED_LOOP_OFF, ED_LOOP_ON };
+#define NFXR 9                          /* the FX list's rows: every effect but OFF (fx.c NFX - 1) */
 typedef struct {
     volatile uint8_t sound;              /* its place in the list */
     volatile int8_t pitch;               /* semitones, -24 .. +24 */
@@ -206,8 +207,10 @@ typedef struct {
     volatile uint8_t lfo_r;              /* RATE: a division of the tempo, LFO_RATE_NAME */
     volatile uint8_t lfo_t;              /* TARGET: LFO_PITCH, LFO_FILTER, LFO_LEVEL, LFO_PAN */
     volatile uint8_t lfo_s;              /* SHAPE: LFO_SHAPE_NAME */
-    volatile uint8_t fx[2];              /* the effect in slot A and in slot B (fx.c FX_*) */
-    volatile int8_t fxk[2];              /* their knobs, -FX_MAX .. 0 off .. +FX_MAX */
+    volatile uint8_t fx[2];              /* (before 4.24: the effect in slot A and in slot B; now only read from an older song, then 0) */
+    volatile int8_t fxk[2];              /* (and their knobs; the same) */
+    volatile uint8_t fxl[NFXR];          /* 4.24: the FX list: each effect's level 0 .. FX_LV (0 off), effect n in fxl[n - 1]; all run at once */
+    volatile uint16_t fxs;               /* and the side of each: bit n - 1 set = the right flavour */
     /* the EQ (FX page 2, 4.06): LOW (a shelf under EQ_LOW_HZ), MID (a bell at MID FREQ), HIGH (a shelf over
      * EQ_HIGH_HZ), each in dB, EQ_MIN .. EQ_MAX, 0 off; MID FREQ -EQ_F .. EQ_F: 1 kHz x 2^(n/6). All 0: no EQ at all */
     volatile int8_t eq[4];               /* LOW, MID, MID FREQ, HIGH: the knobs' order */
@@ -1269,18 +1272,16 @@ static void render_part(int32_t *lr, uint32_t n, float gain)
         float kd = (float)trk[t].decay, lv = (float)*lvl_of(t) * 0.01f;    /* (the loop's track: the loop's own) */
         float dcoef = 1.0f, rcoef, a_t = 1.0f, b_t = 0.0f, g_t = lv * lv, a = bus[t].a, b = bus[t].b, g = bus[t].gain;
         float lp1 = bus[t].lp1, lp2 = bus[t].lp2, hp1 = bus[t].hp1, hp2 = bus[t].hp2;
-        float fa[2], rate_t = 1.0f, dry = 1.0f, dfx;
+        float fa[NFXR], rate_t = 1.0f, dry = 1.0f, dfx;
         float lfo_p0 = 0.0f, lfo_dp = 0.0f, lfo_d = 0.0f, lfo_v = 0.0f, pan_t = 0.0f;   /* the LFO this block */
         uint32_t lfo_on = trk[t].lfo_a != 0u, lfo_to = trk[t].lfo_t, lfo_sh = trk[t].lfo_s;
         env_t ev;
-        uint32_t any = 0, anyr = 0, ft[2], fs[2], q, loop8 = t == lp.trk && lp.own;
-        for (q = 0; q < 2u; q++) {               /* the two slots: what, which side, how much */
-            ft[q] = trk[t].fx[q] < NFX ? trk[t].fx[q] : FX_OFF;
-            fa[q] = fx_amount(trk[t].fxk[q], &fs[q]);
-            if (fa[q] <= 0.0f)
-                ft[q] = FX_OFF;
-            if (ft[q] == FX_TAPE)
-                rate_t *= fx_tape_target(fs[q], fa[q]);
+        uint32_t any = 0, anyr = 0, q, loop8 = t == lp.trk && lp.own;
+        const uint32_t fsd = trk[t].fxs;         /* 4.24: every effect of the list, its level and its side (a bit) */
+        for (q = 0; q < NFXR; q++) {
+            fa[q] = (float)trk[t].fxl[q] * (1.0f / (float)FX_LV);
+            if (q + 1u == FX_TAPE && fa[q] > 0.0f)
+                rate_t *= fx_tape_target(fsd >> q & 1u, fa[q]);
         }
         tape_rate[t] += (rate_t - tape_rate[t]) * 0.04f;     /* a tape's weight: ~0.15 s to get there */
         if (rate_t == 0.0f && tape_rate[t] < 0.002f)
@@ -1463,12 +1464,14 @@ static void render_part(int32_t *lr, uint32_t n, float gain)
             if (anyr)                            /* (the take's part alone too: what it hears) */
                 eq_band(rb, n, bus[t].eq[1][q], q, db, hz);
         }
-        for (q = 0; q < 2u; q++)                 /* OVERDRIVE and LO-FI: on the track itself, slot A then B */
-            if (ft[q] == FX_DRIVE || ft[q] == FX_LOFI) {
-                fx_inline(ft[q], fs[q], fa[q], &fx_slot[t][q], tb, n);
+        for (q = 0; q < NFXR; q++) {             /* OVERDRIVE and LO-FI: on the track itself, in the list's order */
+            const uint32_t ty = q + 1u, ix = ty == FX_DRIVE ? 0u : 1u;
+            if (fa[q] > 0.0f && (ty == FX_DRIVE || ty == FX_LOFI)) {
+                fx_inline(ty, fsd >> q & 1u, fa[q], &fx_slot[t][ix], tb, n);
                 if (anyr)                        /* (and on the take's part alone: they are not linear) */
-                    fx_inline(ft[q], fs[q], fa[q], &recx[t][q], rb, n);
+                    fx_inline(ty, fsd >> q & 1u, fa[q], &recx[t][ix], rb, n);
             }
+        }
         for (i = 0; i < n; i++) {                /* LEVEL */
             g += (g_t - g) * 0.004f;
             tb[i] *= g;
@@ -1482,9 +1485,9 @@ static void render_part(int32_t *lr, uint32_t n, float gain)
             if (pk > trk_pk[t])
                 trk_pk[t] = pk;
         }
-        for (q = 0; q < 2u; q++)                 /* the shared effects: this track's part into their buses */
-            if (FX_BUS[ft[q]] >= 0)
-                dry *= fx_send(ft[q], fs[q], fa[q], tb, n, anyr ? rb : 0);
+        for (q = 0; q < NFXR; q++)               /* the shared effects: this track's part into their buses */
+            if (fa[q] > 0.0f && FX_BUS[q + 1u] >= 0)
+                dry *= fx_send(q + 1u, fsd >> q & 1u, fa[q], tb, n, anyr ? rb : 0);
         dfx = dry;                               /* (the take hears the track's effects, not PERFORM's) */
         if (pf_run)                              /* PERFORM's sends: every track's, as much as its keys say */
             dry *= perform_sends(tb, n);
@@ -1632,6 +1635,9 @@ static void defaults(void)
         lfo_ph[t] = 0.0f;
         trk[t].fx[0] = trk[t].fx[1] = FX_OFF;
         trk[t].fxk[0] = trk[t].fxk[1] = 0;
+        for (i = 0; i < NFXR; i++)
+            trk[t].fxl[i] = 0;
+        trk[t].fxs = 0;
         trk[t].eq[0] = trk[t].eq[1] = trk[t].eq[2] = trk[t].eq[3] = 0;
         for (i = 0; i < NSTEPS; i++) {
             step_on[t][i] = 0;
@@ -1663,7 +1669,11 @@ static uint32_t my_t0;                       /* plat_ms at the start */
  * bytes) is one page; a STACK of before reads the first SONG_LEN of a longer one, the first page */
 #define SONG_PG 32u
 #define SONG_LEN2 (SONG_LEN + (NPAGE - 1u) * NTRK * SONG_PG)
-static uint8_t song_buf[SONG_LEN2];
+/* 4.24: the FX list after them, a track's NFXR levels then the two bytes of its sides (SONG_FX a track). A song of before
+ * (SONG_LEN2 bytes, or SONG_LEN) has its effects in the settings' old four bytes (slot A and B, their knobs): read as levels. */
+#define SONG_FX (NFXR + 2u)
+#define SONG_LEN3 (SONG_LEN2 + NTRK * SONG_FX)
+static uint8_t song_buf[SONG_LEN3];
 static struct { uint8_t slot; uint32_t crc; } song_my[NTRK];   /* a track waits for its sample (slot 1 + k; 0: none) */
 static uint8_t song_drawn = 1;               /* 0: a track got its sample, the screen is to show it */
 
@@ -1759,7 +1769,33 @@ static int song_save(void)                   /* 0: kept */
             }
         }
     }
-    return plat_store_save(OBJ_SETTINGS, song_buf, SONG_LEN2);
+    for (t = 0; t < NTRK; t++) {             /* the FX list (4.24) */
+        uint8_t *g = song_buf + SONG_LEN2 + t * SONG_FX;
+        for (i = 0; i < NFXR; i++)
+            g[i] = trk[t].fxl[i];
+        g[NFXR] = (uint8_t)trk[t].fxs;
+        g[NFXR + 1u] = (uint8_t)(trk[t].fxs >> 8);
+    }
+    return plat_store_save(OBJ_SETTINGS, song_buf, SONG_LEN3);
+}
+
+/* an older song's two slots as the list: each slot's effect at the level its knob stood (past the dead zone), the side
+ * the knob was on; two slots with one effect: the higher */
+static void fx_legacy(uint32_t t)
+{
+    uint32_t q;
+    memset((void *)trk[t].fxl, 0, sizeof trk[t].fxl);
+    trk[t].fxs = 0;
+    for (q = 0; q < 2u; q++) {
+        const uint32_t ty = trk[t].fx[q];
+        const int32_t k = trk[t].fxk[q], m = k < 0 ? -k : k, lv = m <= FX_DEAD ? 0 : m - FX_DEAD;
+        if (ty >= 1u && ty < NFX && lv > (int32_t)trk[t].fxl[ty - 1u]) {
+            trk[t].fxl[ty - 1u] = (uint8_t)(lv > FX_LV ? FX_LV : lv);
+            trk[t].fxs = (uint16_t)((trk[t].fxs & ~(1u << (ty - 1u))) | (k > 0 ? 1u << (ty - 1u) : 0u));
+        }
+    }
+    trk[t].fx[0] = trk[t].fx[1] = FX_OFF;    /* (the old bytes are written 0 from now on) */
+    trk[t].fxk[0] = trk[t].fxk[1] = 0;
 }
 
 static void song_my_place(void)              /* the tracks that wait for a sample of the app's: is it there, the same? */
@@ -1779,11 +1815,11 @@ static int song_load(void)                   /* 1: a song was there and is in pl
     uint32_t t, i, k, pages;
     int got;
     memset(song_my, 0, sizeof song_my);
-    got = plat_store_load(OBJ_SETTINGS, song_buf, SONG_LEN2);
-    if ((got != (int)SONG_LEN && got != (int)SONG_LEN2) || rd32(song_buf) != SONG_MAGIC ||
+    got = plat_store_load(OBJ_SETTINGS, song_buf, SONG_LEN3);
+    if ((got != (int)SONG_LEN && got != (int)SONG_LEN2 && got != (int)SONG_LEN3) || rd32(song_buf) != SONG_MAGIC ||
         song_buf[4] != SONG_VER || song_buf[5] != NTRK || song_buf[6] != SONG_TRK)
         return 0;
-    pages = got == (int)SONG_LEN2;           /* (a song of before 4.16: one page) */
+    pages = got >= (int)SONG_LEN2;           /* (a song of before 4.16: one page) */
     seq_made = (uint8_t)(pages ? clamp(song_buf[14], 1, (int32_t)NPAGE) : 1);
     seq_pages = (uint8_t)(pages ? clamp(song_buf[13], 1, seq_made) : 1);
     seq_mode = (uint8_t)(pages && song_buf[15] == SEQ_PAGE ? SEQ_PAGE : SEQ_CHAIN);
@@ -1815,6 +1851,16 @@ static int song_load(void)                   /* 1: a song was there and is in pl
             step_note[t][i] = (uint8_t)(p[50u + i] & 127u);
         }
         eq_unword(t, p[33] | (uint32_t)p[66] << 8 | (uint32_t)p[67] << 16);   /* (before 4.06: 0, no EQ) */
+        if (got == (int)SONG_LEN3) {         /* the FX list (4.24); a song of before: its two slots */
+            const uint8_t *g = song_buf + SONG_LEN2 + t * SONG_FX;
+            for (i = 0; i < NFXR; i++)
+                trk[t].fxl[i] = (uint8_t)clamp(g[i], 0, FX_LV);
+            trk[t].fxs = (uint16_t)((g[NFXR] | (uint32_t)g[NFXR + 1u] << 8) & ((1u << NFXR) - 1u));
+            trk[t].fx[0] = trk[t].fx[1] = FX_OFF;
+            trk[t].fxk[0] = trk[t].fxk[1] = 0;
+        } else {
+            fx_legacy(t);
+        }
         for (k = 1; k < NPAGE; k++) {        /* pages 2 to 4: a song of before has none (as new: off, C4) */
             const uint8_t *g = song_buf + SONG_LEN + ((k - 1u) * NTRK + t) * SONG_PG;
             for (i = 0; i < NSTEP; i++) {
@@ -1927,6 +1973,7 @@ static struct {
     uint32_t sv_t;                       /* SAVE went down (0: not held) */
     uint32_t deaf_t;                     /* the knobs do nothing until they have rested 0.3 s (a turn closed the city view) */
     uint32_t home_t;                     /* HOME went down (0: not held) */
+    uint8_t fx_row;                      /* 4.24: the FX page's list: the row the cursor is on, 0 .. NFXR - 1 */
     uint32_t idle_t;                     /* the last button or knob */
     uint32_t wake;                       /* buttons down when a touch closed the city view: they do nothing until let go */
 } ui;
@@ -2334,28 +2381,15 @@ static void knob_turn(uint32_t k, int32_t e)
         ui.redraw = 1;
         return;
     }
-    if (ui.page == PAGE_FX) {                /* the effects' page: KNOB 1, 3 the effect of slot A, B; KNOB 2, 4 its knob */
-        uint32_t q = k >> 1;
+    if (ui.page == PAGE_FX) {                /* the effects' page (4.24): KNOB 1 the level of the effect the cursor is on, 0 .. full; KNOB 2 its side */
+        const uint32_t r = ui.fx_row;
         ui.hot = (int8_t)k;
         ui.hot_t = plat_ms();
-        if (k & 1u) {
-            t->fxk[q] = (int8_t)clamp(t->fxk[q] + e, -FX_MAX, FX_MAX);
-        } else {                             /* the list stops at its ends; the screen says the old and the new */
-            int32_t old = t->fx[q], to = clamp(old + e, 0, (int32_t)NFX - 1);
-            if (to != old) {
-                t->fx[q] = (uint8_t)to;
-                text_cat(a, q ? "B: " : "A: ");
-                text_cat(a, FX_NAME[old]);
-                {
-                    char m[20];
-                    m[0] = 0;
-                    text_cat(m, "> ");
-                    text_cat(m, FX_NAME[to]);
-                    app_say(a, m);
-                }
-            } else {
-                app_say(e < 0 ? "START OF LIST" : "END OF LIST", "");
-            }
+        if (k == 0u) {
+            t->fxl[r] = (uint8_t)clamp((int32_t)t->fxl[r] + e, 0, FX_LV);
+        } else if (k == 1u) {                /* left: its left flavour, right: its right (the screen names them) */
+            t->fxs = (uint16_t)(e > 0 ? t->fxs | (1u << r) : t->fxs & ~(1u << r));
+            app_say(FX_NAME[r + 1u], FX_SIDE[r + 1u][e > 0]);
         }
         ui.redraw = 1;
         return;
@@ -2788,7 +2822,17 @@ static void input(void)
             ui.home_t = 0;
         }
     }
-    if ((e = plat_enc(EN_ALGO)) != 0) {      /* ALGORITHM: the track; one detent a track, it stops at 1 and 8 */
+    if ((e = plat_enc(EN_ALGO)) != 0 && ui.page == PAGE_FX && !ui.perform) {   /* 4.24: on the FX page ALGORITHM scrolls the list */
+        const int32_t to = clamp((int32_t)ui.fx_row + e, 0, (int32_t)NFXR - 1);
+        ui.idle_t = plat_ms();
+        if ((uint32_t)to != ui.fx_row) {
+            ui.fx_row = (uint8_t)to;
+            app_say(FX_NAME[to + 1], trk[ui.sel].fxl[to] ? "ON" : "OFF");
+        } else {
+            app_say(e < 0 ? "START OF LIST" : "END OF LIST", "");
+        }
+        ui.redraw = 1;
+    } else if (e != 0) {                     /* ALGORITHM: the track; one detent a track, it stops at 1 and 8 */
         ui.idle_t = plat_ms();
         int32_t to = clamp((int32_t)ui.sel + e, 0, (int32_t)NTRK - 1);
         if ((uint32_t)to != ui.sel) {
@@ -3236,15 +3280,23 @@ static void draw_knobs(void)                 /* the four knobs of the selected t
         cv_blit(0, 188);
         return;
     }
-    if (ui.page == PAGE_FX) {                /* the effects' page: what its four knobs are */
-        static const char *const FN[4] = {"K1 EFFECT", "K2 KNOB", "K3 EFFECT", "K4 KNOB"};
-        for (k = 0; k < 4u; k++) {
+    if (ui.page == PAGE_FX) {                /* the effects' page: what its knobs are, and where the cursor's effect stands */
+        const track_t *tr = &trk[ui.sel];
+        const uint32_t row = ui.fx_row, lv = tr->fxl[row];
+        char v[8];
+        for (k = 0; k < 2u; k++) {
             int32_t x = 4 + (int32_t)k * 59;
             int hot = ui.hot == (int8_t)k && now - ui.hot_t < 900u;
-            cv_text(x, 3, &FONT_T, FN[k], hot ? C_WHITE : C_GRAY);
-            cv_text(x, 16, &FONT_B, k < 2u ? "A" : "B", hot ? C_WHITE : C_HI);
+            cv_text(x, 3, &FONT_T, k ? "K2 SIDE" : "K1 LEVEL", hot ? C_WHITE : C_GRAY);
+            if (k) {
+                cv_text(x, 16, &FONT_B, FX_SIDE[row + 1u][tr->fxs >> row & 1u], hot ? C_WHITE : C_HI);
+            } else {
+                v[0] = 0;
+                int_text((int32_t)lv, v);
+                cv_text(x, 16, &FONT_B, v, hot ? C_WHITE : C_HI);
+            }
         }
-        hint_line("FX: PAGE 2 (EQ)");
+        hint_line("ALGO: LIST  FX: PAGE 2 (EQ)");
         cv_blit(0, 188);
         return;
     }
@@ -3290,45 +3342,56 @@ static void draw_knobs(void)                 /* the four knobs of the selected t
     cv_blit(0, 188);
 }
 
-/* the effects' page: the selected track's two slots, each its effect and where its knob stands */
+/* the effects' page (4.24): one long list of every effect, the selected track's; each row its name, the flavour it plays,
+ * its level 0 .. full and a line that shows where its knob stands. ALGORITHM moves the cursor (the lit row) up and down
+ * (four rows are shown, the cursor kept in view; a bar at the right edge says where in the list); every effect with a
+ * level above 0 plays, all at once */
+#define FXR_H 34                             /* a row's height; the track's own band above them is 24 */
+#define FXR_SHOW 4                           /* the rows shown */
 static void draw_fx(void)
 {
-    uint32_t q;
+    uint32_t r;
     char t[28], n[8];
     const track_t *tr = &trk[ui.sel];
-    for (q = 0; q < 2u; q++) {
-        uint32_t type = tr->fx[q] < NFX ? tr->fx[q] : FX_OFF, side;
-        int32_t kv = tr->fxk[q], c = 120, p = c + kv * 104 / FX_MAX;
-        float a = fx_amount(kv, &side);
-        cv_begin(240, 80, C_BLACK);
-        if (!q) {                                /* whose effects these are */
-            trk_text(ui.sel, n);
-            cv_text(6, 2, &FONT_B, n, C_ORANGE);
-            list_name(tr->sound, t);
-            cv_text(40, 2, &FONT_S, t, C_WHITE);
-        }
-        cv_text(6, 24, &FONT_M, q ? "B" : "A", type ? C_ORANGE : C_DIM);
-        cv_text(30, 28, &FONT_B, FX_NAME[type], type ? C_WHITE : C_DIM);
-        t[0] = 0;                                /* the knob in words: OFF, or its side and how far */
-        if (!type || a <= 0.0f) {
+    const int32_t first = ui.fx_row < 2u ? 0 : ui.fx_row > NFXR - 3u ? (int32_t)NFXR - FXR_SHOW : (int32_t)ui.fx_row - 1;
+    cv_begin(240, 24, C_BLACK);              /* whose effects these are */
+    trk_text(ui.sel, n);
+    cv_text(6, 2, &FONT_B, n, C_ORANGE);
+    list_name(tr->sound, t);
+    cv_text(40, 2, &FONT_S, t, C_WHITE);
+    cv_blit(0, 28);
+    for (r = 0; r < FXR_SHOW; r++) {
+        const uint32_t row = (uint32_t)first + r, lv = tr->fxl[row], sd = tr->fxs >> row & 1u, cur = row == ui.fx_row;
+        const uint32_t type = row + 1u;
+        const int32_t w = (int32_t)(lv * 212u / FX_LV);
+        int32_t x, tp = ((int32_t)r * FXR_H), sb0 = first * (FXR_SHOW * FXR_H) / (int32_t)NFXR, sb1 = sb0 + FXR_SHOW * FXR_SHOW * FXR_H / (int32_t)NFXR;
+        int32_t o0, o1;
+        cv_begin(240, FXR_H, C_BLACK);
+        if (cur)
+            cv_rect(0, 3, 3, FXR_H - 6, C_ORANGE);
+        x = cv_text(8, 3, &FONT_B, FX_NAME[type], cur ? C_WHITE : lv ? C_HI : C_GRAY);
+        if (lv || cur)                       /* the flavour it plays (KNOB 2 turns it) */
+            cv_text(x + 8, 6, &FONT_T, FX_SIDE[type][sd], cur ? C_GRAY : C_DIM);
+        t[0] = 0;
+        if (!lv) {
             text_cat(t, "OFF");
+        } else if (lv == FX_LV) {
+            text_cat(t, "FULL");
         } else {
-            text_cat(t, FX_SIDE[type][side]);
-            text_cat(t, " ");
-            int_text((int32_t)(a * 50.0f + 0.5f), n);
-            text_cat(t, n);
+            int_text((int32_t)lv, t);
         }
-        cv_text(234 - text_w(&FONT_B, t), 28, &FONT_B, t, type && a > 0.0f ? C_HI : C_DIM);
-        if (type) {                              /* the knob's line: the two sides named, the off zone in the middle */
-            cv_text(8, 50, &FONT_T, FX_SIDE[type][0], C_GRAY);
-            cv_text(232 - text_w(&FONT_T, FX_SIDE[type][1]), 50, &FONT_T, FX_SIDE[type][1], C_GRAY);
-            cv_rect(16, 66, 208, 1, C_DIM);
-            cv_rect(c - 7, 63, 14, 7, C_LINE);
-            if (a > 0.0f)
-                cv_rect(kv < 0 ? p : c, 65, kv < 0 ? c - p : p - c, 3, C_ORANGE);
-            cv_rect(p - 2, 60, 4, 13, a > 0.0f ? C_WHITE : C_GRAY);
-        }
-        cv_blit(0, 28 + q * 80u);
+        cv_text(228 - text_w(&FONT_B, t), 3, &FONT_B, t, lv ? C_HI : C_DIM);
+        cv_rect(8, 26, 212, 1, C_DIM);       /* the knob's line */
+        if (lv)
+            cv_rect(8, 25, w, 3, C_ORANGE);
+        if (cur)
+            cv_rect(8 + w - 1, 22, 3, 10, lv ? C_WHITE : C_GRAY);
+        o0 = sb0 > tp ? sb0 : tp;            /* the list's bar at the right edge: its slice of this row */
+        o1 = sb1 < tp + FXR_H ? sb1 : tp + FXR_H;
+        cv_rect(236, 0, 2, FXR_H, C_LINE);
+        if (o1 > o0)
+            cv_rect(236, o0 - tp, 2, o1 - o0, C_GRAY);
+        cv_blit(0, 52u + r * FXR_H);
     }
 }
 
@@ -4223,6 +4286,27 @@ int app_expect(const char *what, int *got)
         for (i = 8; i < SONG_LEN; i++)
             song_buf[i] = 0xEE;
         *got = plat_store_save(OBJ_SETTINGS, song_buf, SONG_LEN);
+    } else if (!strcmp(what, "song_v423")) { /* host only: a song as 4.23 kept it (SONG_LEN2 long: the effects in the settings' old four bytes: slot A, B, their knobs) */
+        uint32_t t;
+        uint8_t *q;
+        song_save();
+        for (t = 0; t < NTRK; t++) {
+            q = song_buf + 16u + t * SONG_TRK + 8u + 21u;
+            q[0] = q[1] = q[2] = q[3] = 0;
+        }
+        q = song_buf + 16u + 8u + 21u;       /* track 1: ECHO left 30 in A, OVERDRIVE right 20 in B */
+        q[0] = FX_ECHO;
+        q[1] = FX_DRIVE;
+        q[2] = (uint8_t)(int8_t)-33;
+        q[3] = 23;
+        q += SONG_TRK;                       /* track 2: REVERB in both, left 10 and right 40: the higher, right */
+        q[0] = q[1] = FX_REVERB;
+        q[2] = (uint8_t)(int8_t)-13;
+        q[3] = 43;
+        q += SONG_TRK;                       /* track 3: DELAY, the knob in the dead zone: off */
+        q[0] = FX_DELAY;
+        q[2] = 3;
+        *got = plat_store_save(OBJ_SETTINGS, song_buf, SONG_LEN2);
     } else if (!strcmp(what, "bench_city")) {    /* host only: microseconds to draw the city once, and its signs once */
         clock_t t0 = clock();
         uint32_t i;
@@ -4286,10 +4370,15 @@ int app_expect(const char *what, int *got)
         *got = trk[ui.sel].lfo_t;
     else if (!strcmp(what, "lfo_s"))
         *got = trk[ui.sel].lfo_s;
-    else if (!strcmp(what, "fxa") || !strcmp(what, "fxb"))       /* the selected track's effect in slot A, B */
-        *got = trk[ui.sel].fx[what[2] - 'a'];
-    else if (!strcmp(what, "fxak") || !strcmp(what, "fxbk"))     /* and its knob */
-        *got = trk[ui.sel].fxk[what[2] - 'a'];
+    else if (!strcmp(what, "fxrow"))         /* the FX list's cursor, 0 .. 8 (effect fxrow + 1) */
+        *got = ui.fx_row;
+    else if ((!strncmp(what, "fxl", 3) || !strncmp(what, "fxs", 3)) && atoi(what + 3) >= 1 && atoi(what + 3) <= (int)NFXR)
+        *got = what[2] == 'l' ? trk[ui.sel].fxl[atoi(what + 3) - 1] : trk[ui.sel].fxs >> (atoi(what + 3) - 1) & 1;   /* fxlN, fxsN: effect N's level and side on the selected track */
+    else if (!strcmp(what, "fxon")) {        /* how many effects play on the selected track */
+        uint32_t i;
+        for (*got = 0, i = 0; i < NFXR; i++)
+            *got += trk[ui.sel].fxl[i] != 0;
+    }
     else if (!strncmp(what, "eq", 2) && what[2] >= '1' && what[2] <= '4' && !what[3])   /* eqN: the EQ page's knob N */
         *got = trk[ui.sel].eq[what[2] - '1'];
     else if (!strcmp(what, "eq_runs")) {     /* the EQ's bands run since the last look, a block each (0: no EQ at all) */
@@ -4339,11 +4428,11 @@ int app_expect(const char *what, int *got)
         clock_t t0;
         track_t save[NTRK];
         memcpy(save, trk, sizeof save);
-        for (t = 0; t < NTRK; t++) {             /* each track: one effect to the left in A, the same to the right in B */
+        for (t = 0; t < NTRK; t++) {             /* each track: one effect, to the left and (4.24: a list, so) the next one to the right */
             trk[t].sound = (uint8_t)(35u + t);
-            trk[t].fx[0] = trk[t].fx[1] = TA[t];
-            trk[t].fxk[0] = -FX_MAX;
-            trk[t].fxk[1] = FX_MAX;
+            trk[t].fxl[TA[t] - 1u] = FX_LV;
+            trk[t].fxl[TA[(t + 1u) & 7u] - 1u] = FX_LV;
+            trk[t].fxs = (uint16_t)(1u << (TA[(t + 1u) & 7u] - 1u));
         }
         t0 = clock();
         for (i = 0; i < 4000u; i++) {
@@ -4434,5 +4523,22 @@ int app_expect(const char *what, int *got)
     else
         return 0;
     return 1;
+}
+
+/* host only: the script's own commands (the app.h's APP_HOST_CMD). fxset N LEVEL [L|R]: the selected track's effect N (1 ..
+ * NFXR) put at LEVEL (0 .. FX_LV) and the side asked for (L left, R right; left when not said), as the page's knobs do */
+int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d)
+{
+    (void)d;
+    if (!strcmp(cmd, "fxset")) {
+        const int ty = atoi(a), lv = atoi(b);
+        if (ty < 1 || ty > (int)NFXR || lv < 0 || lv > FX_LV)
+            return 0;
+        trk[ui.sel].fxl[ty - 1] = (uint8_t)lv;
+        trk[ui.sel].fxs = (uint16_t)(c[0] == 'R' ? trk[ui.sel].fxs | (1u << (ty - 1)) : trk[ui.sel].fxs & ~(1u << (ty - 1)));
+        ui.redraw = 1;
+        return 1;
+    }
+    return 0;
 }
 #endif

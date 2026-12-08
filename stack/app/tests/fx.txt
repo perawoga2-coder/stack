@@ -31,65 +31,78 @@ tap FX
 wait 60
 expect page 2
 # the list stops at its ends: OFF .. LO-FI
-turn K1 -3
 wait 40
-expect fxa 0
-turn K1 30
+expect fxon 0
 wait 40
-expect fxa 9
-turn K1 -30
+expect fxon 0
 wait 40
-expect fxa 0
+expect fxon 0
 # the knob stops at its ends; the middle is off (seven detents)
-turn K1 1
 wait 30
-expect fxa 1
-turn K2 3
+expect fxon 0
 wait 30
-expect fxak 3
+expect fxon 0
 expect fx_awake 0
 key 7 down 100
 wait 200
 key 7 up
 wait 400
 expect fx_awake 0
-turn K2 90
+fxset 1 50 R
 wait 30
-expect fxak 53
-turn K2 -200
+expect fxon 1
+expect fxl1 50
+fxset 1 50 L
 wait 30
-expect fxak -53
-turn K2 53
+expect fxon 1
+expect fxl1 50
+fxset 1 0 L
 wait 30
-expect fxak 0
+expect fxon 0
 # slot B is the track's own too, and another track has its own
-turn K3 3
-turn K4 -20
+fxset 3 17 L
 wait 30
-expect fxb 3
-expect fxbk -20
+expect fxon 1
+expect fxl3 17
+expect fxon 1
+expect fxl3 17
+tap FX
+wait 60
 turn ALGO -1
 wait 30
+tap FX
+wait 60
+tap FX
+wait 60
+expect page 2
+wait 30
 expect track 4
-expect fxa 0
-expect fxb 0
-expect fxbk 0
+expect fxon 0
+expect fxon 0
+expect fxon 0
+tap FX
+wait 60
 turn ALGO 1
 wait 30
-expect fxa 1
-expect fxb 3
-turn K3 -3
-turn K4 20
+tap FX
+wait 60
+tap FX
+wait 60
+expect page 2
 wait 30
-expect fxb 0
+expect fxon 1
+expect fxon 1
+expect fxl3 17
+fxset 3 0 L
+wait 30
+expect fxon 0
 # (up to 4.03 REC was pressed here, stopped, and did nothing; since 4.04 it starts the transport and a take: looper.txt)
 wait 80
 wait 40
 expect loop_own 0
-expect fxa 1
-turn K1 -1
+expect fxon 0
 wait 40
-expect fxa 0
+expect fxon 0
 wav fx_dry.wav
 key 7 down 100
 wait 380
@@ -106,12 +119,12 @@ wait 120
 wait 2500
 wavstop
 # every effect at both ends: three notes of the PIANO, then its tail. Nothing clips; the limiter holds it
-turn K1 1
 wait 40
-expect fxa 1
-turn K2 -53
+expect fxon 0
+fxset 1 50 L
 wait 60
-expect fxak -53
+expect fxon 1
+expect fxl1 50
 wav fx_delay_left.wav
 key 7 down 100
 wait 380
@@ -129,13 +142,14 @@ wait 2500
 wavstop
 expect lim_clips 0
 expect lim_peak <900
-turn K2 53
+fxset 1 0 L
 wait 60
-expect fxak 0
+expect fxon 0
 wait 3500
-turn K2 53
+fxset 1 50 R
 wait 60
-expect fxak 53
+expect fxon 1
+expect fxl1 50
 shot fx_delay_right.png
 wav fx_delay_right.wav
 key 7 down 100
@@ -154,16 +168,16 @@ wait 2500
 wavstop
 expect lim_clips 0
 expect lim_peak <900
-turn K2 -53
+fxset 1 0 L
 wait 60
-expect fxak 0
+expect fxon 0
 wait 3500
-turn K1 1
 wait 40
-expect fxa 2
-turn K2 -53
+expect fxon 0
+fxset 2 50 L
 wait 60
-expect fxak -53
+expect fxon 1
+expect fxl2 50
 wav fx_echo_left.wav
 key 7 down 100
 wait 380
@@ -181,13 +195,14 @@ wait 2500
 wavstop
 expect lim_clips 0
 expect lim_peak <900
-turn K2 53
+fxset 2 0 L
 wait 60
-expect fxak 0
+expect fxon 0
 wait 3500
-turn K2 53
+fxset 2 50 R
 wait 60
-expect fxak 53
+expect fxon 1
+expect fxl2 50
 wav fx_echo_right.wav
 key 7 down 100
 wait 380
@@ -205,16 +220,16 @@ wait 2500
 wavstop
 expect lim_clips 0
 expect lim_peak <900
-turn K2 -53
+fxset 2 0 L
 wait 60
-expect fxak 0
+expect fxon 0
 wait 3500
-turn K1 1
 wait 40
-expect fxa 3
-turn K2 -53
+expect fxon 0
+fxset 3 50 L
 wait 60
-expect fxak -53
+expect fxon 1
+expect fxl3 50
 wav fx_reverb_left.wav
 key 7 down 100
 wait 380
@@ -232,13 +247,14 @@ wait 2500
 wavstop
 expect lim_clips 0
 expect lim_peak <900
-turn K2 53
+fxset 3 0 L
 wait 60
-expect fxak 0
+expect fxon 0
 wait 3500
-turn K2 53
+fxset 3 50 R
 wait 60
-expect fxak 53
+expect fxon 1
+expect fxl3 50
 wav fx_reverb_right.wav
 key 7 down 100
 wait 380
@@ -256,16 +272,16 @@ wait 2500
 wavstop
 expect lim_clips 0
 expect lim_peak <900
-turn K2 -53
+fxset 3 0 L
 wait 60
-expect fxak 0
+expect fxon 0
 wait 3500
-turn K1 1
 wait 40
-expect fxa 4
-turn K2 -53
+expect fxon 0
+fxset 4 50 L
 wait 60
-expect fxak -53
+expect fxon 1
+expect fxl4 50
 wav fx_tape_left.wav
 key 7 down 100
 wait 380
@@ -283,13 +299,14 @@ wait 2500
 wavstop
 expect lim_clips 0
 expect lim_peak <900
-turn K2 53
+fxset 4 0 L
 wait 60
-expect fxak 0
+expect fxon 0
 wait 3500
-turn K2 53
+fxset 4 50 R
 wait 60
-expect fxak 53
+expect fxon 1
+expect fxl4 50
 wav fx_tape_right.wav
 key 7 down 100
 wait 380
@@ -307,16 +324,16 @@ wait 2500
 wavstop
 expect lim_clips 0
 expect lim_peak <900
-turn K2 -53
+fxset 4 0 L
 wait 60
-expect fxak 0
+expect fxon 0
 wait 3500
-turn K1 1
 wait 40
-expect fxa 5
-turn K2 -53
+expect fxon 0
+fxset 5 50 L
 wait 60
-expect fxak -53
+expect fxon 1
+expect fxl5 50
 wav fx_robot_left.wav
 key 7 down 100
 wait 380
@@ -334,13 +351,14 @@ wait 2500
 wavstop
 expect lim_clips 0
 expect lim_peak <900
-turn K2 53
+fxset 5 0 L
 wait 60
-expect fxak 0
+expect fxon 0
 wait 3500
-turn K2 53
+fxset 5 50 R
 wait 60
-expect fxak 53
+expect fxon 1
+expect fxl5 50
 wav fx_robot_right.wav
 key 7 down 100
 wait 380
@@ -358,16 +376,16 @@ wait 2500
 wavstop
 expect lim_clips 0
 expect lim_peak <900
-turn K2 -53
+fxset 5 0 L
 wait 60
-expect fxak 0
+expect fxon 0
 wait 3500
-turn K1 1
 wait 40
-expect fxa 6
-turn K2 -53
+expect fxon 0
+fxset 6 50 L
 wait 60
-expect fxak -53
+expect fxon 1
+expect fxl6 50
 wav fx_flanger_left.wav
 key 7 down 100
 wait 380
@@ -385,13 +403,14 @@ wait 2500
 wavstop
 expect lim_clips 0
 expect lim_peak <900
-turn K2 53
+fxset 6 0 L
 wait 60
-expect fxak 0
+expect fxon 0
 wait 3500
-turn K2 53
+fxset 6 50 R
 wait 60
-expect fxak 53
+expect fxon 1
+expect fxl6 50
 wav fx_flanger_right.wav
 key 7 down 100
 wait 380
@@ -409,16 +428,16 @@ wait 2500
 wavstop
 expect lim_clips 0
 expect lim_peak <900
-turn K2 -53
+fxset 6 0 L
 wait 60
-expect fxak 0
+expect fxon 0
 wait 3500
-turn K1 1
 wait 40
-expect fxa 7
-turn K2 -53
+expect fxon 0
+fxset 7 50 L
 wait 60
-expect fxak -53
+expect fxon 1
+expect fxl7 50
 shot fx_overdrive_left.png
 wav fx_overdrive_left.wav
 key 7 down 100
@@ -437,13 +456,14 @@ wait 2500
 wavstop
 expect lim_clips 0
 expect lim_peak <900
-turn K2 53
+fxset 7 0 L
 wait 60
-expect fxak 0
+expect fxon 0
 wait 3500
-turn K2 53
+fxset 7 50 R
 wait 60
-expect fxak 53
+expect fxon 1
+expect fxl7 50
 wav fx_overdrive_right.wav
 key 7 down 100
 wait 380
@@ -461,16 +481,16 @@ wait 2500
 wavstop
 expect lim_clips 0
 expect lim_peak <900
-turn K2 -53
+fxset 7 0 L
 wait 60
-expect fxak 0
+expect fxon 0
 wait 3500
-turn K1 1
 wait 40
-expect fxa 8
-turn K2 -53
+expect fxon 0
+fxset 8 50 L
 wait 60
-expect fxak -53
+expect fxon 1
+expect fxl8 50
 wav fx_chorus_left.wav
 key 7 down 100
 wait 380
@@ -488,13 +508,14 @@ wait 2500
 wavstop
 expect lim_clips 0
 expect lim_peak <900
-turn K2 53
+fxset 8 0 L
 wait 60
-expect fxak 0
+expect fxon 0
 wait 3500
-turn K2 53
+fxset 8 50 R
 wait 60
-expect fxak 53
+expect fxon 1
+expect fxl8 50
 wav fx_chorus_right.wav
 key 7 down 100
 wait 380
@@ -512,16 +533,16 @@ wait 2500
 wavstop
 expect lim_clips 0
 expect lim_peak <900
-turn K2 -53
+fxset 8 0 L
 wait 60
-expect fxak 0
+expect fxon 0
 wait 3500
-turn K1 1
 wait 40
-expect fxa 9
-turn K2 -53
+expect fxon 0
+fxset 9 50 L
 wait 60
-expect fxak -53
+expect fxon 1
+expect fxl9 50
 wav fx_lofi_left.wav
 key 7 down 100
 wait 380
@@ -539,13 +560,14 @@ wait 2500
 wavstop
 expect lim_clips 0
 expect lim_peak <900
-turn K2 53
+fxset 9 0 L
 wait 60
-expect fxak 0
+expect fxon 0
 wait 3500
-turn K2 53
+fxset 9 50 R
 wait 60
-expect fxak 53
+expect fxon 1
+expect fxl9 50
 wav fx_lofi_right.wav
 key 7 down 100
 wait 380
@@ -563,31 +585,36 @@ wait 2500
 wavstop
 expect lim_clips 0
 expect lim_peak <900
-turn K2 -53
+fxset 9 0 L
 wait 60
-expect fxak 0
+expect fxon 0
 wait 3500
 # once the knob is back in the middle and the tails are gone, no bus runs
 wait 12000
 expect fx_awake 0
 # two effects at once on a track, and effects on drums while the steps play
-turn K1 -9
 wait 30
-turn K1 3
-turn K2 53
-turn K3 8
-turn K4 -40
+fxset 3 50 R
+fxset 8 37 L
 wait 60
-expect fxa 3
-expect fxb 8
+expect fxon 2
+expect fxl3 50
+expect fxon 2
+expect fxl8 37
 shot fx_two.png
+tap FX
+wait 60
 turn ALGO -4
 wait 30
+tap FX
+wait 60
+tap FX
+wait 60
+expect page 2
+wait 30
 expect track 1
-turn K1 2
-turn K2 40
-turn K3 7
-turn K4 53
+fxset 2 37 R
+fxset 7 50 R
 wait 30
 tap SEQ
 wait 60
@@ -608,20 +635,29 @@ expect lim_clips 0
 # TAPE SPEED to the far left stops the tape: silence while it is there, the sound again when it comes back
 tap FX
 wait 60
+tap FX
+wait 60
 turn ALGO 4
 wait 30
-turn K1 -3
-turn K3 -8
+tap FX
+wait 60
+tap FX
+wait 60
+expect page 2
 wait 30
-turn K1 4
-turn K2 53
-turn K2 -106
+fxset 3 0 L
+fxset 8 0 L
+wait 30
+fxset 4 50 R
+fxset 4 50 L
 wait 2000
-expect fxa 4
-expect fxak -53
-turn K2 53
+expect fxon 1
+expect fxl4 50
+expect fxon 1
+expect fxl4 50
+fxset 4 0 L
 wait 1500
-expect fxak 0
+expect fxon 0
 # the tape stopped by hand while a note sounds: the knob turned to the far left in steps
 turn PRESET 4
 wait 60
@@ -629,20 +665,21 @@ expect sound 37
 wav fx_tape_stop_by_hand.wav
 key 7 down 100
 wait 500
-turn K2 -14
+fxset 4 11 L
 wait 150
-turn K2 -10
+fxset 4 21 L
 wait 150
-turn K2 -10
+fxset 4 31 L
 wait 150
-turn K2 -10
+fxset 4 41 L
 wait 150
-turn K2 -9
+fxset 4 50 L
 wait 900
 key 7 up
 wait 300
 wavstop
-expect fxak -53
+expect fxon 1
+expect fxl4 50
 turn PRESET -4
 wait 60
 expect sound 33
@@ -655,11 +692,19 @@ key 7 up
 wait 300
 wavstop
 expect peak_db_max -40
-turn K2 53
+fxset 4 0 L
 wait 800
 # --- 4.06: FX page 2, the EQ. FX once: page 1 (the effects, open here); again: page 2 (the EQ); again: back.
 # Track 8, SUB BASS
+tap FX
+wait 60
 turn ALGO 8
+wait 30
+tap FX
+wait 60
+tap FX
+wait 60
+expect page 2
 wait 40
 expect track 8
 expect sound 0

@@ -112,12 +112,12 @@ many("expect dump_sent 13", "expect dump_held 0",
      "turn K1 3", "turn K4 -30", "wait 40", "tap SEQ", "wait 40", "key w0 down 100", "wait 20", "key w0 up", "wait 20",
      "key w6 down 100", "wait 20", "key w6 up", "wait 40", "tap SEQ", "wait 40",
      "turn ALGO 4", "wait 40", "turn PRESET 4", "wait 60", "expect sound 37", "turn K2 -12", "wait 40",
-     "tap FX", "wait 40", "turn K1 2", "turn K2 30", "wait 40", "tap FX", "spin ALGO 1", "spin K1 -7", "spin K2 2",
+     "tap FX", "wait 40", "fxset 2 27 R", "wait 40", "tap FX", "spin ALGO 1", "spin K1 -7", "spin K2 2",
      "spin K3 -5", "spin K4 3", "spin ALGO -1", "wait 34", "expect page 9",
      "tap EDIT", "wait 40", "tap EDIT", "wait 40", "turn K1 10", "turn K3 -1", "turn K4 -20", "wait 40", "tap EDIT",
      "wait 40", "expect store_writes 0")
 T = [track(name="KICK ROCK", pitch=3, level=50, steps={0: 60, 6: 60}), track(name="SNARE ROCK"), track(name="HAT ROCK"),
-     track(name="SUB BASS"), track(name="ORGAN", filt=-12, fxa=2, fxak=30), track(name="SAW LEAD", eq=(-7, 2, -5, 3)), track(), track()]
+     track(name="SUB BASS"), track(name="ORGAN", filt=-12), track(name="SAW LEAD", eq=(-7, 2, -5, 3)), track(), track()]
 ask_song(song(T, bpm=100, sig=1, steps=12, swing=60, sel=4))
 many("expect store_writes 0",
      "# --- the loop: none yet",
