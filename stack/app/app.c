@@ -3910,7 +3910,7 @@ void app_frame(void)
         const uint8_t bt = (uint8_t)(plat_ble_connected() != 0);
         if (bt != ck_ble) {                  /* a Bluetooth link came or went: the header says, the clock out follows */
             ck_ble = bt;
-            app_say(bt ? "BLUETOOTH:" : "BLUETOOTH:", bt ? "CONNECTED" : "GONE");
+            app_say("BLUETOOTH:", bt ? "CONNECTED" : "GONE");
             ui.redraw = 1;
         }
     }

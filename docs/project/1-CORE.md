@@ -1,6 +1,6 @@
 # STACK — 1-CORE (โครงหลัก)
-> ตัดสินใจแล้ว ใช้ได้แล้ว ใช้ทุกครั้ง **ไม่ต้องอ่านตอนทำงานส่วนอื่น** แก้เมื่อเจ้าของสั่งย้ายจาก 3-NEXT เท่านั้น
-> รายละเอียดเต็ม (ยังอยู่ครบ อ่านเมื่อจำเป็นจริง): `.claude/skills/makerhip-working-rules/DECISIONS.md`, `CLAUDE.md`, `stack/app/docs/MANUAL.md`, `stack/docs/PROTOCOL.md`
+> ตัดสินใจแล้ว ใช้แล้ว ใช้ทุกครั้ง **ไม่ต้องอ่านตอนทำงานส่วนอื่น** แก้เมื่อเจ้าของสั่งย้ายจาก 3-NEXT เท่านั้น
+> รายละเอียดเต็ม (อ่านเมื่อจำเป็นจริง): `.claude/skills/makerhip-working-rules/DECISIONS.md`, `CLAUDE.md`, `stack/app/docs/MANUAL.md`, `stack/docs/PROTOCOL.md`
 
 ## ตัวตนและการปล่อย
 - เฟิร์มแวร์ FM-1 (C, unity build บน fm1-base); repo perawoga2-coder/stack; สาขาหลัก ccr-94587bba-xqg4fh (ห้าม push main)
@@ -11,7 +11,7 @@
 
 ## ปุ่มที่เจ้าของออกแบบ (ล็อก)
 - TRACKS K1–K4: PITCH, FILTER, DECAY, LEVEL; SEQ: K4 เลือกหน้าสเต็ป 1–4
-- REC: อัดทันที; ค้าง 5 วิ ลบทั้งลูป; GLO ค้าง 3 วิ + OCT- ลบชั้นล่าสุด
+- REC: อัดทันที; ค้าง 5 วิ ลบทั้งลูป; GLO ค้าง แล้วกด OCT- = ลบชั้นล่าสุด (ทันที ไม่ขึ้นข้อความ)
 - GLO: K1 BLUETOOTH, K2 PLAY MODE (CHAIN/PAGE), K3 LENGTH, K4 PERFORM LATCH; REC ในหน้านี้ = DISCONNECT
 - FX เปิดตอนปล่อย; FX ค้าง + คีย์ดำ 1–4 = กระโดดหน้า (CHAIN); SEL ค้าง = PERFORM; FX หน้า 2 = EQ ต่อแทร็ก
 - HOME ค้าง = หน้าเห็ด; SAVE เก็บเพลง 4 หน้า, ค้าง 2 วิ ล้าง; SELECT = TEMPO
